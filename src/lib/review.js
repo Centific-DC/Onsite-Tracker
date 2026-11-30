@@ -118,7 +118,7 @@ export function reviewDays(data, from, to, now = new Date(), { trackFrom = track
       const before = clip(st, en, -Infinity, +r.start);
       const after = s.live ? 0 : clip(st, en, +r.end, Infinity);
       if (before >= MIN) flag('grace_used', `Clocked in ${Math.round(before * 60)} min before the shift`, { ref: +s.start, minutes: Math.round(before * 60) });
-      if ((st - r.start) / 6e4 >= LATE_AFTER_MIN && s === d.sessions.find((x) => shiftOf(x) === r) && !switchedIn(s, r)) flag('late', `Clocked in ${Math.round((st - r.start) / 6e4)} min after the start`, { ref: r.id });
+      if ((st - r.start) / 6e4 >= LATE_AFTER_MIN && s === d.sessions.find((x) => shiftOf(x) === r) && !switchedIn(s, r)) flag('late', `Clocked in ${Math.round((st - r.start) / 6e4)} min after the start${s.inNote ? ` · “${s.inNote}”` : ''}`, { ref: r.id, reason: s.inNote || '' });
       // A few minutes to walk out aren't worth a review; they're still not counted.
       if (after * 60 >= (CFG.outsideToleranceMinutes ?? 5)) flag('outside_shift', `${Math.round(after * 60)} min after the scheduled end`, { ref: +s.start, minutes: Math.round(after * 60) });
       if (s.auto) flag('auto_clockout', 'Didn’t clock out. The system closed the shift', { ref: +s.start });

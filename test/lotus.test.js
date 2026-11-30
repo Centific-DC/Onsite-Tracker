@@ -79,6 +79,10 @@ describe('operator clock-in', () => {
   it('flags a late arrival 5 or more minutes after the start', () => {
     const d = data({ schedule: [s], punches: [punch(avery, 'in', at('07:12'), s), punch(avery, 'out', at('12:30'), s)] });
     expect(dayOf(d, avery).flags.map((f) => f.code)).toContain('late');
+    // The operator's optional reason (2026-11-30) shows on the flag.
+    const why = data({ schedule: [s], punches: [punch(avery, 'in', at('07:12'), s, { note: 'Bus was late' }), punch(avery, 'out', at('12:30'), s)] });
+    const f = dayOf(why, avery).flags.find((x) => x.code === 'late');
+    expect(f.text || f.detail || JSON.stringify(f)).toMatch(/Bus was late/);
   });
 
   describe('through the demo backend', () => {

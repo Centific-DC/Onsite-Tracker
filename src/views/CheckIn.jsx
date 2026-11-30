@@ -139,6 +139,10 @@ function Person({ person, onDone, laptop }) {
   const [robotFor, setRobotFor] = useState(null); // { shift } or { spot }
   const [forgot, setForgot] = useState(false);
   const [askProvisional, setAskProvisional] = useState(false);
+  // Late for a booked shift (2026-11-30, David): an optional reason that goes with
+  // the clock-in and shows on the Late arrival flag in Review. Never required, so it
+  // never holds up the clock-in.
+  const [lateWhy, setLateWhy] = useState('');
   // Lotus clocked them out at the end of the shift (Auto clock-out). Say so, instead of
   // a bare Clock in and 0 hours, so someone who stayed on knows how to add the time.
   const autoOut = !st.open && st.last?.type === 'out' && st.last.flag === 'auto' && now - Date.parse(st.last.ts) < 12 * 36e5 ? st.last : null;
@@ -331,12 +335,15 @@ function Person({ person, onDone, laptop }) {
     pill = <Pill inset>{card.clocked ? 'Worked' : 'Missed'}</Pill>;
   }
   const canClock = next && w.state !== 'early';
+  const isLate = !!canClock && w.lateMin >= 5;
+  const lateNote = isLate ? lateWhy.trim().slice(0, 300) : '';
   // Someone in this lab didn't show: an operator without a shift to clock into now can
   // take the spot. Live, the Read flow lists these (no names); the demo works them out.
   const spots = canClock ? [] : DEMO ? openSpots(data, person.email, home, now) : (data.openSpots || []);
   const clockInto = (r) => {
     if (!r.station && robotsAt(locOf(r)).length > 1) return setRobotFor({ shift: r });
-    doPunch('in', { shiftId: r.id, location: locOf(r), station: r.station || robotsAt(locOf(r))[0] || '' });
+    doPunch('in', { shiftId: r.id, location: locOf(r), station: r.station || robotsAt(locOf(r))[0] || '', ...(lateNote ? { note: lateNote } : {}) });
+    setLateWhy('');
   };
   const takeSpot = async (spot, station) => {
     setBusy(true);
@@ -430,6 +437,12 @@ function Person({ person, onDone, laptop }) {
           </BigButton>
         )}
         {note && <p className={clsx('op-hint', next && w.state !== 'early' && 'is-warn')} role="status">{note}</p>}
+        {isLate && (
+          <label className="op-late-why">
+            <span className="op-small">Running late? Add why before you tap Clock in (optional)</span>
+            <textarea className="reason" rows={2} maxLength={300} value={lateWhy} onChange={(e) => setLateWhy(e.target.value)} placeholder="For example: bus was late, badge didn't work at the door" />
+          </label>
+        )}
         {!note && <p className="op-hint">{next ? 'The time comes from the server, not your phone.' : spots.length ? 'You can clock in by taking an open spot above.' : 'Not on the schedule but here to work? Clock in for review below.'}</p>}
         {prov.allowed && (
           <button type="button" className="btn btn-plain btn-block op-provisional" data-tour="op-provisional" disabled={busy} onClick={() => setAskProvisional(true)}>Clock in without a shift</button>
@@ -457,7 +470,7 @@ function Person({ person, onDone, laptop }) {
         lab={robotFor ? (robotFor.shift ? locOf(robotFor.shift) : robotFor.spot.location) : ''}
         title={robotFor?.spot ? 'Take this spot' : 'Which robot?'}
         description={robotFor?.spot ? 'Pick the robot you’re working on. You’ll see your partner’s name once you’re in.' : `Your shift isn't tied to a robot. Pick the one you're on${partnersOf(data, robotFor?.shift).length ? ` with ${andList(partnersOf(data, robotFor.shift))}` : ''}.`}
-        onConfirm={(station) => (robotFor.spot ? takeSpot(robotFor.spot, station) : (doPunch('in', { shiftId: robotFor.shift.id, location: locOf(robotFor.shift), station }), setRobotFor(null)))}
+        onConfirm={(station) => (robotFor.spot ? takeSpot(robotFor.spot, station) : (doPunch('in', { shiftId: robotFor.shift.id, location: locOf(robotFor.shift), station, ...(lateNote ? { note: lateNote } : {}) }), setLateWhy(''), setRobotFor(null)))}
       />
     </div>
   );
