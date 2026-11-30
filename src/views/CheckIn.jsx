@@ -8,6 +8,7 @@ import { hasRole } from '../lib/auth.js';
 import { SignIn } from './SignIn.jsx';
 import { statusOf } from '../lib/hours.js';
 import { alreadyClockedIn } from '../lib/api.js';
+import { missedFor, triedNote } from '../lib/punchTries.js';
 import { THIRD_SHIFT_TEXT, clockWindow, myShiftsToday, nextShift, provisionalCheck, provisionalSlot } from '../lib/attendance.js';
 import { nextBackToBack, openSpots, partnersOf, robotLabel, shiftTimes } from '../lib/schedule.js';
 import { FLAG, reviewDays } from '../lib/review.js';
@@ -114,7 +115,7 @@ function OvertimeNote({ outlook }) {
 }
 
 function Person({ person, onDone, laptop }) {
-  const { data, punch, signOut, fillIn, error: syncError, loadedAt, sync, syncing } = useStore();
+  const { data, punch, signOut, fillIn, error: syncError, loadedAt, sync, syncing, punchTries, dismissTry } = useStore();
   // A failed refresh used to show only as a red icon; say it in words, with the time of
   // the copy on screen, so nobody trusts an old page (2026-11-17).
   const stale = syncError && !DEMO ? (
@@ -155,12 +156,33 @@ function Person({ person, onDone, laptop }) {
   const early = open && !provisional && (times ? now < new Date(times.end.getTime() - CFG.earlyGraceMinutes * 6e4) : elapsed < CFG.shiftHours - CFG.earlyGraceMinutes / 60);
   const past = times && now > times.end;
 
+  // A clock-in or out from this browser that never reached Lotus (the phone locked
+  // mid-send, 2026-11-30). Say so plainly, and note the first try on the next one.
+  const missed = missedFor(punchTries, person.email);
+  const missedCard = missed.length ? (
+    <Card className="op-note is-red op-missed" role="alert">
+      {missed.map((t) => {
+        const what = t.type === 'in' ? 'clock-in' : 'clock-out';
+        const still = t.type === 'in' ? !open : !!open;
+        return (
+          <p key={t.id}>
+            Your {what} at {fmtTime(new Date(t.at))} didn't reach Lotus{t.state === 'failed' && t.error ? ` (${t.error.replace(/\.$/, '')})` : ''}.{' '}
+            {still ? `${t.type === 'in' ? 'Clock in' : 'Clock out'} now: Lotus adds a note with ${fmtTime(new Date(t.at))} so your manager sees when you first tried.` : `Lotus has a later ${t.type === 'in' ? 'clock-in' : 'clock-out'} for you, so nothing to do now. Tell your lead if the time matters.`}{' '}
+            <button type="button" className="link" onClick={() => dismissTry(t.id)}>Got it</button>
+          </p>
+        );
+      })}
+    </Card>
+  ) : null;
+
   // The punch shows at once and the flow records it in the background with the
   // server's time. If the flow turns it down, the screen goes back and says why.
   function doPunch(type, extra = {}, savedNote = '') {
     setErr('');
     const who = person.name;
-    const { shown, saved } = punch({ type, name: person.name, email: person.email, operatorId: person.operatorId, device: laptop ? 'laptop' : 'phone', source: laptop ? 'laptop' : 'phone', ...extra });
+    const tried = triedNote(missed, type, fmtTime);
+    const note = [extra.note, tried].filter(Boolean).join(' · ');
+    const { shown, saved } = punch({ type, name: person.name, email: person.email, operatorId: person.operatorId, device: laptop ? 'laptop' : 'phone', source: laptop ? 'laptop' : 'phone', ...extra, ...(note ? { note } : {}) });
     const t = new Date(shown.ts);
     // On a phone a clock-in goes straight to the running timer; the laptop shows a
     // confirmation and signs out for the next operator.
@@ -264,7 +286,9 @@ function Person({ person, onDone, laptop }) {
             )}
           </>
         )}
+        {open.pending && <p className="op-hint is-warn" role="status">Keep this page open until it says “Clocked in at…”. Locking your phone now can stop the clock-in reaching Lotus.</p>}
         {switchCard}
+        {missedCard}
         {err && <p className="op-err" role="alert">{err}</p>}
         {stale}
         <div className="op-foot">{signOutLink}</div>
@@ -417,6 +441,7 @@ function Person({ person, onDone, laptop }) {
             <button type="button" className="link" onClick={() => setForgot(true)}>Tell your manager the time</button>
           </p>
         )}
+        {missedCard}
         {err && <p className="op-err" role="alert">{err}</p>}
         {stale}
       </div>

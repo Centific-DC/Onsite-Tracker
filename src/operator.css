@@ -164,6 +164,8 @@
 .op-note { text-align: center; margin-bottom: 18px; }
 .op-note p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--op-ink); text-wrap: pretty; }
 .op-note.is-red { box-shadow: var(--op-out-soft), inset 0 0 0 1px color-mix(in srgb, var(--op-red) 22%, transparent); }
+.op-missed { text-align: left; }
+.op-missed p + p { margin-top: 10px; }
 
 /* Weekly hours bar */
 .op-week .op-row-between { margin-bottom: 12px; }

@@ -317,6 +317,7 @@ body { letter-spacing: -0.005em; }
 .user-more { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; }
 .btn-danger-text { color: var(--op-red-text); }
 .user-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.user-existing { margin: 6px 0 0; }
 .user-temp { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink); user-select: all; }
 .user-temp-user { font-weight: 600; color: var(--ink); }
 .row.is-off { opacity: 0.6; }

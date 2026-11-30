@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, Link2, Mail, RefreshCw } from 'lucide-react';
+import { Check, Copy, Link2, Mail, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../lib/store.js';
 import { hasRole } from '../lib/auth.js';
@@ -97,7 +97,9 @@ const EMAILED = {
 };
 
 /** Shown once after a sign-in is made or reset. */
-export function TempReveal({ user, temp, onDone, emailed }) {
+// `saving`: 'saving' while Lotus is still adding the sign-in, 'saved' once it has
+// (2026-11-30: a temp password was tried before its save had failed, and didn't work).
+export function TempReveal({ user, temp, onDone, emailed, saving }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(temp); setCopied(true); } catch { toast.error('Couldn’t copy. Select the password and copy it by hand.'); }
@@ -109,6 +111,8 @@ export function TempReveal({ user, temp, onDone, emailed }) {
         <Row title="Username" trailing={<span className="user-temp-user">{user.username}</span>} />
         <Row title="Temp password" trailing={<output className="user-temp" aria-label="Temp password">{temp}</output>} />
       </Group>
+      {saving === 'saving' && !emailed?.failed && <p className="login-local" role="status">Saving this sign-in to Lotus. The password works once this says it’s ready.</p>}
+      {saving === 'saved' && !emailed?.failed && <p className="login-local" role="status"><Check size={13} aria-hidden="true" /> Saved in Lotus: this sign-in works now.</p>}
       {emailed?.failed ? (
         <p className="login-local err" role="alert">This sign-in didn’t save, so the password above won’t work: {emailed.failed}</p>
       ) : emailed && EMAILED[emailed] ? (

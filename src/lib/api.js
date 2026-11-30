@@ -30,25 +30,25 @@ let onSignedOut = () => {};
 export const whenSignedOut = (fn) => { onSignedOut = fn; };
 
 // Write calls go to the op's one-job flow when its URL is set, else to Write (routes.js).
-async function paPost(url, body) {
+async function paPost(url, body, opts) {
   if (url === WRITE_URL) {
-    return timed(`${writeFlowName(body, CFG)} · ${body.action || 'call'}`, paPostChecked(writeUrlFor(body, CFG, WRITE_URL), body));
+    return timed(`${writeFlowName(body, CFG)} · ${body.action || 'call'}`, paPostChecked(writeUrlFor(body, CFG, WRITE_URL), body, opts));
   }
-  return timed(`${url === READ_URL ? 'Read' : url === CORRECTIONS_URL ? 'Corrections' : 'Write'} · ${body.action || 'call'}`, paPostChecked(url, body));
+  return timed(`${url === READ_URL ? 'Read' : url === CORRECTIONS_URL ? 'Corrections' : 'Write'} · ${body.action || 'call'}`, paPostChecked(url, body, opts));
 }
 
 // A 401 can be a busy moment rather than a real sign-out (the token lookup itself
 // was throttled), so ask once more after a pause. The flow refuses before it
 // writes anything, so a second try never saves twice. Still 401: the sign-in has
 // really ended (most often a sign-in with the same username somewhere else).
-async function paPostChecked(url, body) {
+async function paPostChecked(url, body, opts) {
   try {
-    return await paPostRaw(url, body);
+    return await paPostRaw(url, body, opts);
   } catch (e) {
     if (e.status !== 401 || !getToken()) throw e;
     await new Promise((r) => setTimeout(r, 3000));
     try {
-      return await paPostRaw(url, body);
+      return await paPostRaw(url, body, opts);
     } catch (e2) {
       if (e2.status === 401 && getToken()) onSignedOut(e2);
       throw e2;
@@ -56,7 +56,9 @@ async function paPostChecked(url, body) {
   }
 }
 
-async function paPostRaw(url, body) {
+// `keepalive`: the browser finishes sending even if the page is hidden or closed
+// mid-call (a phone locked right after Clock in, 2026-11-30). Small bodies only.
+async function paPostRaw(url, body, { keepalive = false } = {}) {
   const ctrl = new AbortController();
   // A flow can take a while; Power Automate itself gives up on an HTTP response at about two minutes.
   const t = setTimeout(() => ctrl.abort(), 110000);
@@ -69,6 +71,7 @@ async function paPostRaw(url, body) {
       body: JSON.stringify({ token: getToken(), ...body }),
       signal: ctrl.signal,
       cache: 'no-store',
+      ...(keepalive ? { keepalive: true } : {}),
     });
     const out = await r.json().catch(() => ({}));
     if (!r.ok || out?.error) { const e = new Error(errorText(out, r.status)); e.code = typeof out?.code === 'string' ? out.code : out?.error?.code; e.status = r.status; e.body = out; throw e; }
@@ -233,7 +236,7 @@ export const api = {
   // signed out for the next person since.
   async punch(body, token) {
     if (DEMO) return demo.punch(body);
-    const out = await paPost(WRITE_URL, { action: 'punch', ...body, deviceTs: new Date().toISOString(), ...(token ? { token } : {}) });
+    const out = await paPost(WRITE_URL, { action: 'punch', ...body, deviceTs: new Date().toISOString(), ...(token ? { token } : {}) }, { keepalive: true });
     return normPunch(out.punch);
   },
   // Admins only: the whole map of robot names, { "Robot 3": "franka-thor-02" }.

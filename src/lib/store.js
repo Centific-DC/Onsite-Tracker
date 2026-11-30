@@ -6,10 +6,14 @@ import * as auth from './auth/api.js';
 import { getAuth, setAuth } from './auth/session.js';
 import { setRobotNames } from './robots.js';
 import { KINDS, MAX_TRIES, afterFail, isTemp, overlay, ready, refused } from './outbox.js';
+import { TRIES_KEY, addTry, dropTry, failTry, reconcile } from './punchTries.js';
 
 let noticeTimer;
 let pumpTimer;
 const punchChain = new Map();
+// Clock-ins and outs still waiting on Lotus in this page (ids), see punchTries.js.
+const liveTries = new Set();
+const loadTries = () => (DEMO ? [] : storage.get(TRIES_KEY, []) || []);
 
 const cached = storage.get('onsite-cache', null);
 const ADMIN_KEY = 'lotus-has-admin';
@@ -120,6 +124,8 @@ export const useStore = create((set, get) => ({
       const patch = { base, data: overlay(base, get().jobs), loadedAt: at, error: '' };
       if (data.me?.email && get().session && !get().session.demoPicker) patch.session = { ...get().session, ...data.me, roles: data.me.roles || get().session.roles };
       set(patch);
+      // Tries that never reached Lotus (the phone locked mid-send) become a notice.
+      if (get().punchTries.length) get().setTries((l) => reconcile(l, data.punches, new Date(), liveTries));
     } catch (e) {
       if (DEMO !== wasDemo) return;
       // The first quiet load never shows an error; a manual sync, or a failed
@@ -196,11 +202,25 @@ export const useStore = create((set, get) => ({
     const token = getAuth()?.token;
     // One person's punches go in order: a clock-out never overtakes its clock-in.
     const prev = punchChain.get(body.email) || Promise.resolve();
+    // Written down before it's sent, so a phone that locks mid-send still knows.
+    const tryId = tmp.id;
+    get().setTries((l) => addTry(l, { id: tryId, type: body.type, email: body.email, name: body.name, shiftId: body.shiftId || '', at: tmp.ts }));
+    liveTries.add(tryId);
     const run = get().background(body.type === 'in' ? `${body.name}’s clock-in` : `${body.name}’s clock-out`, () => prev.catch(() => {}).then(() => api.punch(body, token)));
     punchChain.set(body.email, run.catch(() => {}));
+    run.finally(() => liveTries.delete(tryId)).catch(() => {});
     run.then(
-      (p) => get().commit((d) => (d ? { ...d, punches: d.punches.filter((x) => x.id !== tmp.id).concat(p) } : d)),
+      (p) => {
+        // Lotus has it: this try, and any earlier missed try of the same kind, are done.
+        get().setTries((l) => l.filter((t) => t.id !== tryId && !(t.email === body.email && t.type === body.type && t.state !== 'sending')));
+        get().commit((d) => (d ? { ...d, punches: d.punches.filter((x) => x.id !== tmp.id).concat(p) } : d));
+      },
       (e) => {
+        // Lotus answered no (too early, wrong lab, already clocked in…): the page says
+        // why, and there's nothing missed to note. No answer, or the flow failed:
+        // keep it as a notice until a fresh try lands.
+        if (refused(e) || alreadyClockedIn(e)) get().setTries((l) => dropTry(l, tryId));
+        else get().setTries((l) => failTry(l, tryId, e.message));
         // The server already has an open clock-in that this screen didn't know about
         // (an old copy, a second phone). Trust the server: show it as clocked in, so
         // the person can clock out, and refresh to get the real time.
@@ -224,6 +244,17 @@ export const useStore = create((set, get) => ({
   // The sheet closes, the header counts it under "Saving", and a toast says if it
   // failed. It lives in this tab: closing the tab mid-run asks first (App.jsx).
   tasks: [],
+  // Clock-ins and outs sent from this browser that Lotus hasn't confirmed (punchTries.js).
+  punchTries: loadTries(),
+  setTries(fn) {
+    set((s) => {
+      const punchTries = fn(s.punchTries);
+      if (!DEMO) { if (punchTries.length) storage.set(TRIES_KEY, punchTries); else storage.remove(TRIES_KEY); }
+      return { punchTries };
+    });
+  },
+  // The operator read the notice about a try that didn't reach Lotus.
+  dismissTry(id) { get().setTries((l) => dropTry(l, id)); },
   // Days being approved or reopened right now, by `${email}|${date}`.
   approving: {},
   background(label, fn) {
