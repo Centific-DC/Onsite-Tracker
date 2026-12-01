@@ -5,7 +5,10 @@ import { CFG, LOCATIONS, locOf, locationName } from '../lib/config.js';
 import { buildSessions, union } from '../lib/hours.js';
 import { addDays, dayKey, fmtDay, fmtLongDay, fmtTime, hoursBetween, fmtHrsU, mondayOf } from '../lib/time.js';
 import { go, useNow } from '../lib/hooks.js';
-import { Avatar, Group, Num, Row, Tag } from '../components/ui.jsx';
+import { Avatar, Group, Num, Row, Segmented, Tag } from '../components/ui.jsx';
+import { GeoMapView } from './GeoMock.jsx';
+import { LayoutList, Map as MapIcon } from 'lucide-react';
+import { useMedia } from '../lib/hooks.js';
 import { RobotLanes } from '../components/RobotLanes.jsx';
 import { ShiftSheet } from '../components/ShiftSheet.jsx';
 import { backfillStart, backfills, dayPlan, robotLabel } from '../lib/schedule.js';
@@ -81,6 +84,26 @@ export function Today() {
     return out.sort((a, b) => (a.kind === 'late' ? 0 : 1) - (b.kind === 'late' ? 0 : 1) || b.at - a.at || rank[a.kind] - rank[b.kind]);
   }, [issues, plan, schedule, sessions, isToday, k, now, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingNow = plan.rows.filter((r) => r.status === 'late').length;
+  // MOCK: Live map tab, opened with #/admin/today?map=RMD|MTV|none&zoom=lab|area&sel=Name
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  const [tab, setTab] = useState(q.has('map') ? 'map' : 'overview');
+  const phone = useMedia('(max-width: 640px)');
+  const tabs = <Segmented label="Today view" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: <LayoutList size={15} /> }, { value: 'map', label: 'Live map', icon: <MapIcon size={15} /> }]} />;
+  if (tab === 'map') {
+    const m = q.get('map');
+    return (
+      <div className="view view-enter">
+        <header className="page-head">
+          <div>
+            <h1 className="large-title">Today</h1>
+            <p className="lede">Live map · operators on the clock near each lab</p>
+          </div>
+          {tabs}
+        </header>
+        <GeoMapView lab={m === 'RMD' || m === 'MTV' ? m : null} zoom={q.get('zoom') || undefined} selected={q.get('sel') || undefined} phone={phone} />
+      </div>
+    );
+  }
 
   return (
     <div className="view view-enter">
@@ -95,10 +118,13 @@ export function Today() {
               : fmtLongDay(day)}
           </p>
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+        {tabs}
         <div className="stepper" role="group" aria-label="Day">
           <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => setOffset((o) => o - 1)}><ChevronLeft size={18} /></button>
           <button type="button" className="btn btn-plain btn-sm" disabled={isToday} onClick={() => setOffset(0)}>Today</button>
           <button type="button" className="icon-btn" aria-label="Next day" disabled={isToday} onClick={() => setOffset((o) => o + 1)}><ChevronRight size={18} /></button>
+        </div>
         </div>
       </header>
 

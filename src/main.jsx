@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { OperatorGeoMock } from './views/GeoMock.jsx';
 import './styles.css';
 import './operator.css';
 import './soft.css';
@@ -23,7 +24,7 @@ addEventListener('resize', fit);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    {new URLSearchParams(location.search).get('geomock') ? <div style={{ minHeight: '100dvh', background: 'var(--op-bg)', padding: '0 16px' }}><OperatorGeoMock state={new URLSearchParams(location.search).get('geomock')} /></div> : <App />}
   </StrictMode>,
 );
 
