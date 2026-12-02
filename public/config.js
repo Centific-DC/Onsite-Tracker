@@ -63,6 +63,10 @@ window.ONSITE_CONFIG = {
       ],
       days: [0, 1, 2, 3, 4, 5, 6],
       graceMinutes: 10,
+      // California daily overtime: booking someone for more than this many hours on one
+      // day here is flagged (never blocked). Any double at this lab is over it. Labs
+      // outside California leave it out.
+      dailyOvertimeHours: 8,
     },
   ],
 

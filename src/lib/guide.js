@@ -184,7 +184,7 @@ export const STAFF_GUIDE = [
       'Tap a shift to change it, move it or delete it.',
     ],
     tips: [
-      'Lotus warns you before you save: over 37 hours in a week, an operator booked twice at once or at two labs, or two new operators paired together.',
+      'Lotus warns you before you save: over 37 hours in a week, over 8 hours in one day at Mountain View (California daily overtime, so any double there), an operator booked twice at once or at two labs, or two new operators paired together.',
       'Two shifts in a row for one operator are fine, even on different robots. The operator switches from one to the next on their page.',
       'Needs a look lists empty seats and pairs with no experienced operator.',
     ],
@@ -292,6 +292,7 @@ export const STAFF_GUIDE = [
       'Decline with a reason if it doesn’t work. The operator sees the reason.',
       'Near 40 hrs (on Today and Schedule) counts what someone has clocked this week plus their booked shifts still ahead. Over 37 is near; 40 or more is overtime.',
       'Operators see the same on their page, and the Hours Watch flow emails them (and sends approvers a summary) once per level per week.',
+      'Over 8 hrs/day: in California more than 8 hours in one day is overtime too, so anyone booked over 8 hours on one day at Mountain View is flagged on Schedule, Today, Roster and their profile. A double there is always over (Morning + Afternoon is 9.5 hrs). Redmond has no daily rule. Nobody is blocked.',
     ],
     tips: ['Requests later than 24 hours before the shift are refused, so a last-minute change is your call: book it yourself, or the cover clocks in without a shift for review.'],
   },

@@ -95,7 +95,7 @@ export function ShiftSheet({ open, onOpenChange, initial, backfill }) {
     const t = shiftTimes(shift);
     const where = `${fmtDay(parseDay(f.date))} · ${L.name} · ${fmtTime(t.start)}–${fmtTime(t.end)}`;
     try {
-      upsertShifts([...linked, { ...shift, note: [shift.note, ...(warn || []).map((x) => (x.code === 'pairing' ? 'Pairing risk acknowledged' : x.code === 'over_cap' ? 'Over weekly limit acknowledged' : 'Conflict acknowledged'))].filter(Boolean).join(' · ') }], `${person.name}’s shift (${where})`);
+      upsertShifts([...linked, { ...shift, note: [shift.note, ...(warn || []).map((x) => (x.code === 'pairing' ? 'Pairing risk acknowledged' : x.code === 'over_cap' ? 'Over weekly limit acknowledged' : x.code === 'over_day' ? 'Over daily limit acknowledged' : 'Conflict acknowledged'))].filter(Boolean).join(' · ') }], `${person.name}’s shift (${where})`);
     } catch (e) {
       return setWarn(null) || toast.error(e.message);
     }

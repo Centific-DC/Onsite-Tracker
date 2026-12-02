@@ -5,7 +5,7 @@ import { useStore } from '../lib/store.js';
 import { CFG, locationName } from '../lib/config.js';
 import { hasRole } from '../lib/auth.js';
 import { buildSessions } from '../lib/hours.js';
-import { completedSessions, experience, isNew, weeklyLoad } from '../lib/rules.js';
+import { DAILY_LABEL, completedSessions, experience, isNew, longDays, weeklyLoad } from '../lib/rules.js';
 import { ExperienceSelect } from './Experience.jsx';
 import { describe, search } from '../lib/search.js';
 import { reviewDays } from '../lib/review.js';
@@ -143,6 +143,8 @@ export function OperatorSheet() {
   const done = completedSessions(o, sessions);
   const load = weeklyLoad(data.schedule || [], wk0).find((x) => x.email === o.email);
   const next = weeklyLoad(data.schedule || [], addDays(wk0, 7)).find((x) => x.email === o.email);
+  // Days booked over 8 hrs at a California lab, this week and next (daily overtime).
+  const long = longDays(data.schedule || [], dayKey(wk0), dayKey(addDays(wk0, 14))).filter((x) => x.email === o.email);
   const upcoming = (data.schedule || []).filter((r) => r.email === o.email && r.date >= dayKey(today)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).slice(0, 6);
   const open = days.reduce((a, d) => a + d.openFlags, 0);
   const leave = (fn) => { openProfile(null); fn(); };
@@ -173,6 +175,7 @@ export function OperatorSheet() {
           />
           {canBook && <Row title="Edit details" subtitle="Name, home lab, cohort, training, active" onClick={() => setEditing(o)} />}
           {(load?.over || next?.over) && <Row title={<Tag tone="bad">Over {CFG.weeklyHourCap} hrs</Tag>} subtitle={load?.over ? 'This week' : 'Next week'} />}
+          {long.length > 0 && <Row title={<Tag tone="bad">{DAILY_LABEL(long[0].limit)}</Tag>} subtitle={long.map((x) => `${fmtDay(parseDay(x.date))} ${fmtHrsU(x.hours)}`).join(' · ')} />}
         </Group>
         <Group title="Coming up">
           {upcoming.map((r) => (

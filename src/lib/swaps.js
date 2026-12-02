@@ -1,5 +1,5 @@
 import { LOCATIONS, locOf } from './config.js';
-import { thirdShiftProblem, conflicts, weeklyLoad } from './rules.js';
+import { thirdShiftProblem, conflicts, longDays, weeklyLoad } from './rules.js';
 import { newPairId, pairOf, shiftTimes } from './schedule.js';
 import { mondayOf, parseDay } from './time.js';
 
@@ -80,6 +80,8 @@ export function planSwap(swap, schedule, operators, taker) {
   const warnings = [];
   const load = weeklyLoad(after, mondayOf(parseDay(shift.date))).find((x) => x.email === taker.email);
   if (load?.over) warnings.push(`${taker.name} would be booked ${load.hours.toFixed(1)} hrs that week, over the limit.`);
+  const long = longDays(after).find((d) => d.ids.includes('__swap__'));
+  if (long) warnings.push(`${taker.name} would be booked ${long.hours.toFixed(1)} hrs that day, over ${long.limit} hrs in one day (California daily overtime).`);
   if (conflicts(after).some((c) => c.ids.includes('__swap__'))) warnings.push(`${taker.name} already has a shift at that time that day.`);
   return { problem: '', shift, next, linked, warnings };
 }

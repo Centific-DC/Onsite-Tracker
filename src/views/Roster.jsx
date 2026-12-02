@@ -4,12 +4,12 @@ import { toast } from 'sonner';
 import { useStore } from '../lib/store.js';
 import { CFG, LOCATIONS, locationName } from '../lib/config.js';
 import { buildSessions } from '../lib/hours.js';
-import { completedSessions, experience, weeklyLoad } from '../lib/rules.js';
+import { DAILY_LABEL, completedSessions, experience, longDays, weeklyLoad } from '../lib/rules.js';
 import { ExperienceSelect } from '../components/Experience.jsx';
 import { ImportSheet } from '../components/ImportSheet.jsx';
 import { claimName, strayNumber } from '../lib/onboarding.js';
 import { EditOperatorSheet } from '../components/EditOperator.jsx';
-import { dayKey, mondayOf, fmtHrsU } from '../lib/time.js';
+import { addDays, dayKey, mondayOf, fmtHrsU } from '../lib/time.js';
 import { Avatar, Group, Row, Segmented, Select, Sheet, Tag } from '../components/ui.jsx';
 import * as auth from '../lib/auth/api.js';
 import { ResetLinkSheet, SignInFields, TempPasswordForm, TempReveal, WelcomeSwitch, newSignIn, signInProblem, suggestUsername, useSignIns, useWelcome } from '../components/SignInSetup.jsx';
@@ -42,6 +42,8 @@ export function Roster() {
   const now = new Date();
   const { sessions } = useMemo(() => buildSessions(data.punches, now), [data.punches]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useMemo(() => new Map(weeklyLoad(data.schedule, mondayOf(now)).map((x) => [x.email, x])), [data.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Booked over 8 hrs on a day this week at a California lab (daily overtime).
+  const longDay = useMemo(() => { const wk0 = mondayOf(now); return new Map(longDays(data.schedule, dayKey(wk0), dayKey(addDays(wk0, 7))).map((x) => [x.email, x])); }, [data.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
   const ops = (data.operators || [])
     .filter((o) => (o.roles || ['operator']).includes('operator'))
     .filter((o) => lab === 'all' || o.location === lab)
@@ -98,7 +100,7 @@ export function Roster() {
             <Row
               key={o.email}
               leading={<Avatar name={o.name} tone={x.level === 'new' ? 'warn' : undefined} />}
-              title={<><button type="button" className="name-link" onClick={() => openProfile(o.email)}>{o.name}</button> {x.level === 'new' && <Tag tone="warn">New</Tag>}{w?.over && <Tag tone="bad">Over {CFG.weeklyHourCap} hrs</Tag>}{o.active === false && <Tag tone="muted">Inactive</Tag>}{signIns.admin && signIns.users && (signInOf.has(o.email) ? signInTag(signInOf.get(o.email)) : o.active !== false && <button type="button" className="tag-btn" onClick={() => setSettingUp(o)}><KeyRound size={12} aria-hidden="true" /> Set up sign-in</button>)}</>}
+              title={<><button type="button" className="name-link" onClick={() => openProfile(o.email)}>{o.name}</button> {x.level === 'new' && <Tag tone="warn">New</Tag>}{w?.over && <Tag tone="bad">Over {CFG.weeklyHourCap} hrs</Tag>}{longDay.has(o.email) && <Tag tone="bad">{DAILY_LABEL(longDay.get(o.email).limit)}</Tag>}{o.active === false && <Tag tone="muted">Inactive</Tag>}{signIns.admin && signIns.users && (signInOf.has(o.email) ? signInTag(signInOf.get(o.email)) : o.active !== false && <button type="button" className="tag-btn" onClick={() => setSettingUp(o)}><KeyRound size={12} aria-hidden="true" /> Set up sign-in</button>)}</>}
               subtitle={`${o.id} · ${locationName(o.location) || 'No home lab'}${o.cohort ? ` · ${o.cohort}` : ''} · ${done} sessions completed · ${w ? fmtHrsU(w.hours) : '0 hrs'} this week`}
               trailing={<span className="row-actions"><ExperienceSelect op={o} sessions={sessions} />{signIns.admin && signInOf.has(o.email) && <button type="button" className="icon-btn" aria-label={`${o.name}’s sign-in`} title="Sign-in: reset link, temp password, turn off" onClick={() => setManaging(o)}><KeyRound size={16} aria-hidden="true" /></button>}<button type="button" className="icon-btn" aria-label={`Edit ${o.name}`} onClick={() => setEditing(o)}><PencilLine size={16} aria-hidden="true" /></button></span>}
               className="row-wrap"

@@ -72,6 +72,35 @@ export function weeklyLoad(schedule, wk0, cap = CFG.weeklyHourCap) {
   return [...m.values()].map(({ rows, ...x }) => { const hours = bookedHours(rows); return { ...x, hours, over: hours > cap + 1e-9 }; });
 }
 
+// California daily overtime (David, 2026-12-02): in California more than 8 hours of
+// work in one day is overtime, on top of the 40-hours-a-week rule. A lab in California
+// (Mountain View) sets `dailyOvertimeHours: 8` in public/config.js; Redmond (Washington)
+// has no daily rule, so it never gets this flag. An operator booked for more than that
+// on one calendar day is flagged, never blocked. A double adds both shifts (their
+// handover overlap counts once); a shift someone else replaced (a no-show's) doesn't
+// count. A shift belongs to the day it starts.
+export const dailyLimit = (locId) => Number(locationById(locId)?.dailyOvertimeHours) || 0;
+export const DAILY_LABEL = (limit = 8) => `Over ${limit} hrs/day`;
+export function longDays(schedule, from = '', to = '') {
+  const gone = replacedIds(schedule);
+  const by = new Map();
+  for (const r of schedule || []) {
+    if (gone.has(r.id) || (from && r.date < from) || (to && r.date >= to)) continue;
+    const k = `${r.date}|${r.email}`;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(r);
+  }
+  const out = [];
+  for (const rows of by.values()) {
+    const limits = rows.map((r) => dailyLimit(locOf(r))).filter(Boolean);
+    if (!limits.length) continue;
+    const limit = Math.min(...limits);
+    const hours = bookedHours(rows);
+    if (hours > limit + 1e-9) out.push({ email: rows[0].email, name: rows[0].name, date: rows[0].date, hours, limit, location: locOf(rows[0]), ids: rows.map((r) => r.id) });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || b.hours - a.hours);
+}
+
 // The same operator booked twice at once on different robots, or at two labs on one day.
 export function conflicts(schedule) {
   const by = new Map();
@@ -131,6 +160,7 @@ export function checkNewShift(shift, schedule, operators, sessions, wk0) {
   const out = [];
   const load = weeklyLoad(next, wk0).find((x) => x.email === shift.email);
   if (load?.over) out.push({ code: 'over_cap', text: `${shift.name} would be booked ${load.hours.toFixed(1)} hrs this week, over the ${CFG.weeklyHourCap} hrs limit.` });
+  for (const d of longDays(next).filter((d) => d.ids.includes(id))) out.push({ code: 'over_day', text: `${shift.name} would be booked ${d.hours.toFixed(1)} hrs that day, over ${d.limit} hrs in one day (California daily overtime).` });
   for (const c of conflicts(next).filter((c) => c.ids.includes(id))) {
     out.push({ code: c.kind, text: c.kind === 'overlap' ? `${shift.name} already has an overlapping shift that day.` : `${shift.name} is already booked at another lab that day.` });
   }

@@ -113,7 +113,7 @@ export const TOURS = {
   'admin/schedule': [
     { target: '.main .page-head', title: 'Pick a week', body: 'Move between weeks with the arrows. This week jumps back to now.' },
     { target: T('sched-sync'), title: 'Synced from the Master List', body: 'The scheduling team’s workbook is copied in every morning at 5:30. Changed it during the day? Press Sync now: it runs at the next half-hour check and covers tomorrow on.' },
-    { target: T('sched-add'), title: 'Add a shift', body: 'Book an operator on a robot. Lotus warns you about the 37-hour limit, double bookings and two new operators paired together. Two shifts in a row are fine.' },
+    { target: T('sched-add'), title: 'Add a shift', body: 'Book an operator on a robot. Lotus warns you about the 37-hour limit, over 8 hours a day at Mountain View, double bookings and two new operators paired together. Two shifts in a row are fine.' },
     { target: T('sched-import'), title: 'Import a schedule', body: 'Upload the Lotus schedule template (Excel). You see a preview of every change before anything saves.' },
     { target: T('sched-mail'), title: 'Email schedules', body: 'Sends each operator just their own shifts. The number shows who hasn’t had this week’s email yet, or whose shifts changed since.', roles: SCHED },
     { target: T('sched-attention'), title: 'Needs a look', body: 'Shifts with something to fix, like an empty seat or a pair with no experienced operator.' },

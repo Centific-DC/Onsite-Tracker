@@ -345,7 +345,7 @@ let demoActor = 'demo';
 export const setDemoActor = (email) => { demoActor = email || 'demo'; };
 
 export const demo = {
-  KEY: 'lotus-demo-v6',
+  KEY: 'lotus-demo-v7',
   load() {
     let d = storage.get(this.KEY, null);
     if (!d) { d = seed(); storage.set(this.KEY, d); }
@@ -729,6 +729,12 @@ function seed() {
   // Next week: Morgan picks up extra mornings (over 37 hrs). Nobody works at both
   // labs: each operator stays at their home lab.
   for (let i = 0; i < 3; i++) book(dayKey(addDays(wk0, 7 + i)), 'Morgan Diaz', R.robots[0], tpl(R, 0), 'Extra cover');
+  // Mountain View doubles (demo): over 8 hrs in one day is overtime in California, so
+  // these show the daily flag. Dana takes the morning before her afternoon next Tuesday,
+  // and a Morning + Afternoon this Sunday (unless today is Sunday).
+  const M2 = M.robots[1] || M.robots[0];
+  book(dayKey(addDays(wk0, 8)), 'Dana Ito', M2, tpl(M, 0), 'Extra cover (double)');
+  if (now.getDay() !== 0) for (const i of [0, 1]) book(dayKey(addDays(wk0, 6)), 'Dana Ito', M2, tpl(M, i), 'Weekend double');
 
   punches.sort((x, y) => x.ts.localeCompare(y.ts));
 

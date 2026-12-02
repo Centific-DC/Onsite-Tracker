@@ -20,6 +20,7 @@ import { robotName, robotTitle } from '../lib/robots.js';
 import { MISSED, RESET_DAYS, standing } from '../lib/strikes.js';
 import { SWAP_CUTOFF_HOURS, SWAP_STATUS, TOO_LATE_TEXT, swapCheck } from '../lib/swaps.js';
 import { OVERTIME_HOURS, weekOutlook, wouldReach } from '../lib/overtime.js';
+import { longDays } from '../lib/rules.js';
 
 // The operator's page. Everyone signs in as themselves, on their phone or on the
 // lab laptop; the laptop signs the operator out again after each clock-in or out.
@@ -86,7 +87,7 @@ function useMyWeek(email, now) {
   }, [data, email, dayKey(now), Math.floor(now / 6e4)]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function WeekWell({ hours, outlook }) {
+function WeekWell({ hours, outlook, long }) {
   const cap = CFG.weeklyHourCap;
   return (
     <Well className="op-week">
@@ -96,6 +97,7 @@ function WeekWell({ hours, outlook }) {
       </div>
       <Bar value={hours / cap} tone={hours > cap ? 'red' : 'coral'} label="Your hours this week" />
       <OvertimeNote outlook={outlook} />
+      <LongDayNote long={long} />
     </Well>
   );
 }
@@ -110,6 +112,17 @@ function OvertimeNote({ outlook }) {
       {outlook.level === 'over'
         ? `With your booked shifts you'd reach ${t} this week, at or over ${ot} hrs (overtime). Check with your lead before working more.`
         : `You're on track for ${t} this week (${fmtHrsU(outlook.worked)} clocked, ${fmtHrsU(outlook.ahead)} booked). ${ot} hrs is overtime, so check with your lead before taking more.`}
+    </p>
+  );
+}
+
+// California daily overtime (2026-12-02): their own days booked over 8 hrs at Mountain View.
+function LongDayNote({ long }) {
+  if (!long?.length) return null;
+  const days = long.map((x) => `${fmtDay(new Date(`${x.date}T12:00`))} (${fmtHrsU(x.hours)})`).join(', ');
+  return (
+    <p className="op-small op-ot is-red" role="status">
+      {`You're booked over ${long[0].limit} hrs in one day on ${days}. In California that's overtime, so check with your lead.`}
     </p>
   );
 }
@@ -131,6 +144,8 @@ function Person({ person, onDone, laptop }) {
   const next = nextShift(data.schedule, data.punches, person.email, now);
   const week = useMyWeek(person.email, now);
   const outlook = useMemo(() => weekOutlook(data, person.email, mondayOf(now), now), [data, person.email, Math.floor(now / 6e4)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only their own days, today through Sunday.
+  const long = useMemo(() => longDays(data.schedule, dayKey(now), dayKey(addDays(mondayOf(now), 7))).filter((x) => x.email === person.email), [data.schedule, person.email, dayKey(now)]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
   const [askReason, setAskReason] = useState(false);
   const [reason, setReason] = useState('');
@@ -459,7 +474,7 @@ function Person({ person, onDone, laptop }) {
         {stale}
       </div>
 
-      <WeekWell hours={week.recorded} outlook={outlook} />
+      <WeekWell hours={week.recorded} outlook={outlook} long={long} />
       <div className="op-foot">{signOutLink}</div>
       <ForgotSheet open={forgot} onOpenChange={setForgot} person={person} now={now} />
       <ProvisionalSheet open={askProvisional} onOpenChange={setAskProvisional} home={home} now={now} busy={busy} outlook={outlook} onConfirm={clockInProvisional} />

@@ -645,7 +645,7 @@ Both tables have the headers `Date, Day, Shift, Time, Team Member, Email, Notes`
 
 **Not this flow's job:** emails. Reminders (§5) and the Thursday schedule emails (Schedule → Email schedules in the app) pick up the synced shifts; the app shows who's "changed since" their last email.
 
-## 6b. Flow: **Lotus Hours Watch** (scheduled), approaching 40 hours
+## 6b. Flow: **Lotus Hours Watch** (scheduled), approaching 40 hours and over 8 a day
 
 John Uraya, 2026-11-23: 40 hours a week is where overtime starts (California) and the goal is to avoid paying it, so people near it get a heads-up. The 37-hour scheduling flag (Schedule, Roster) stays as it is. This looks at the week as it's going. **Nobody is blocked.** The app shows the same thing on the operator's page and on Today and Schedule (`src/lib/overtime.js` is the reference: when in doubt, match it).
 
@@ -656,6 +656,11 @@ John Uraya, 2026-11-23: 40 hours a week is where overtime starts (California) an
 3. Level: `over` when `total` ≥ 40, `near` when `total` > 37 (`weeklyHourCap`), else nothing.
 4. For each operator with a level, if there is no `Lotus_Notices` row with that `Email`, `WeekStart` = this Monday and `Kind` = `hours-near` (or `hours-over`), email them: subject `Lotus: you're near 40 hours this week` (or `…at 40 hours this week`), body: worked, still booked, total, and "40 hours is overtime. Check with your lead before taking more shifts." Add the `Lotus_Notices` row (`Kind` as above, `Test` as usual). So each operator gets at most one email per level per week.
 5. If anyone was emailed this run, send the approvers and schedulers one summary email: subject `Lotus: <n> operators near 40 hours this week`, one line each (name, worked, booked, total, level). Operators never see anyone else's hours.
+
+**California daily overtime (David, 2026-12-02).** In California more than 8 hours of work in one day is also overtime, so the same run flags anyone booked for more than 8 hours on one day at a California lab. Today that's Mountain View only: the lab's `dailyOvertimeHours` in `public/config.js` (MTV = 8; Redmond has none, so Redmond is never flagged). `longDays` in `src/lib/rules.js` is the reference. **Nobody is blocked.**
+
+6. For today through Sunday: per operator per date, their `Lotus_Shifts` rows at Mountain View (`Location` = `MTV`) that no other row `Replaces`. Booked hours = those shifts merged (an overlap counts once), so a double adds both shifts: Morning 7:00–12:00 + Afternoon 12:30–17:00 = 9.5 hrs. Flag the day when booked hours are **more than** 8 (exactly 8 is fine). A shift belongs to the date it starts.
+7. For each flagged operator-day with no `Lotus_Notices` row for that `Email`, `WeekStart` = the date and `Kind` = `hours-day`: email the operator (subject `Lotus: you're booked over 8 hours on <day>`, body: the shifts and total, and "In California more than 8 hours in one day is overtime. Check with your lead.") and add the row. Add those operator-days to the step 5 summary (or send it for them alone): subject `Lotus: <n> operators over 8 hours in a day`, one line each (name, date, booked hours).
 
 ## 7. Flow: **Lotus Auto Clock-out** (scheduled)
 
