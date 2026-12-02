@@ -2,7 +2,7 @@
 // illustrative map drawing (no tiles), not wired to any flow. Not for merge.
 import { useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Crosshair, LocateOff, MapPin, Minus, Plus, ChevronRight, Navigation, LogIn, TriangleAlert, Settings2 } from 'lucide-react';
+import { Crosshair, Eye, Laptop, LifeBuoy, UserCheck, LocateOff, MapPin, Minus, Plus, ChevronRight, Navigation, LogIn, TriangleAlert, Settings2 } from 'lucide-react';
 import { Avatar, Group, Row, Segmented, Tag } from '../components/ui.jsx';
 import { BigButton, Card, Label, Pill } from '../components/Soft.jsx';
 import mark from '../assets/centific-mark.png';
@@ -486,6 +486,68 @@ export function OperatorGeoMock({ state }) {
           <Pill inset tone="green"><MapPin size={13} /> At Redmond Lab · location on</Pill>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------- Location notice (first use, acknowledged in the app) ----------
+// MOCKUP ONLY (2026-12-02). Wording is a draft for Legal to review.
+const NOTICE = [
+  { icon: <LogIn size={18} />, title: 'Only when you clock in or out', text: 'Lotus checks your location once, at the moment you tap Clock in or Clock out. Never in the background, and never when you’re off shift.' },
+  { icon: <MapPin size={18} />, title: 'We keep a yes or no, not where you were', text: 'Lotus saves only whether you were at the lab, like “At Redmond Lab”. Your GPS location is not stored.' },
+  { icon: <Eye size={18} />, title: 'Who sees it', text: 'Your lead, schedulers and admins see the result next to your clock-in. Other operators never do.' },
+  { icon: <LifeBuoy size={18} />, title: 'If it doesn’t work for you', text: 'Weak signal indoors, no smartphone, or you’d rather not share? Clock in on the lab laptop, or clock in for your manager to approve. Saying no never affects your shifts.' },
+];
+
+export function LocationNotice({ state, wide }) {
+  if (state === 'declined') {
+    return (
+      <div className={clsx('op op-screen gm-op gm-notice', wide && 'is-wide')}>
+        <div className="gm-op-head">
+          <Label className="op-center">Afternoon shift · 12:00–5:30 PM · Robot 1</Label>
+          <h1 className="gm-op-title">Clock in another way</h1>
+        </div>
+        <Card className="gm-op-card">
+          <div className="gm-op-icon is-coral"><LocateOff size={22} /></div>
+          <h2>Location stays off</h2>
+          <p className="op-body">That’s fine. Pick one of these when you get to the lab. You can turn location on later in Settings.</p>
+        </Card>
+        <div className="gm-fallbacks">
+          <button type="button" className="gm-fallback">
+            <span className="gm-fallback-icon"><Laptop size={20} /></span>
+            <span><b>Use the lab laptop</b><small>Sign in on the shared laptop at Redmond Lab and clock in there.</small></span>
+            <ChevronRight size={18} />
+          </button>
+          <button type="button" className="gm-fallback">
+            <span className="gm-fallback-icon"><UserCheck size={20} /></span>
+            <span><b>Clock in for approval</b><small>Clock in here. Your manager confirms you were at the lab before the time counts.</small></span>
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        <p className="op-small">The time always comes from the server, not your phone.</p>
+      </div>
+    );
+  }
+  return (
+    <div className={clsx('op op-screen gm-op gm-notice', wide && 'is-wide')}>
+      <div className="gm-op-head">
+        <Label className="op-center">Before your first clock-in</Label>
+        <h1 className="gm-op-title">Location at clock-in</h1>
+        <p className="op-body gm-notice-lede">Lotus uses your phone’s location to confirm you’re at the lab when you clock in. Here’s exactly what that means.</p>
+      </div>
+      <Card className="gm-notice-card">
+        {NOTICE.map((n) => (
+          <div key={n.title} className="gm-notice-item">
+            <span className="gm-notice-icon">{n.icon}</span>
+            <div><b>{n.title}</b><p>{n.text}</p></div>
+          </div>
+        ))}
+      </Card>
+      <div className="gm-notice-actions">
+        <button type="button" className="op-btn">I understand</button>
+        <button type="button" className="op-link">I’d rather not share my location</button>
+        <p className="op-small">Next, your phone asks to allow location. Choose “While using the app”.<br />Notice v1 · December 2026 · <a className="gm-notice-link" href="#">Full policy</a></p>
+      </div>
     </div>
   );
 }
