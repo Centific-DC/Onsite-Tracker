@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { Toaster, toast } from 'sonner';
 import { BookOpen, Bot, CalendarDays, ChevronRight, CircleHelp, KeyRound, ChartColumn, ClipboardCheck, Clock, Mail, ExternalLink, Eye, FileSpreadsheet, IdCard, Laptop, List, LogOut, Monitor, Moon, RefreshCw, Search, Settings, Smartphone, Sun, Users } from 'lucide-react';
 import { useStore } from './lib/store.js';
-import { CFG, DEMO, DEMO_CHOSEN, LIVE_READY, PREVIEW } from './lib/config.js';
+import { CFG, DEMO, DEMO_CHOSEN, LIVE_READY, PREVIEW, DEMO_LINK } from './lib/config.js';
 import { useTimings } from './lib/timing.js';
 import { ROLES, hasRole } from './lib/auth.js';
 import { DEMO_PASSWORD, LOCAL_AUTH } from './lib/auth/api.js';
@@ -81,9 +81,10 @@ export default function App() {
   useEffect(() => { init(); }, [init]);
   // The operator preview tab signs itself in as the demo operator, who then picks
   // which sample operator to be.
+  // The presentation demo link signs itself in as the demo project lead (admin view).
   useEffect(() => {
-    if (!PREVIEW || authStage !== 'signedOut') return;
-    useStore.getState().signIn('Lotus-operator', DEMO_PASSWORD).catch((e) => toast.error('Preview didn’t start', { description: e.message }));
+    if (!(PREVIEW || DEMO_LINK) || authStage !== 'signedOut') return;
+    useStore.getState().signIn(PREVIEW ? 'Lotus-operator' : 'Lotus-admin', DEMO_PASSWORD).catch((e) => toast.error('Preview didn’t start', { description: e.message }));
   }, [authStage]);
   // Closing the tab while something is saving in this tab would stop it: ask first.
   // (Queued edits survive a reload; approvals, emails and imports in flight don't.)

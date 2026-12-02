@@ -20,6 +20,8 @@ export const DELETE_USER_URL = String(CFG.deleteUserUrl || '').trim();
 export const LIVE_READY = !!(READ_URL && WRITE_URL);
 // Operator preview tab (public/preview.js): demo data and demo sign-in, this tab only.
 export const PREVIEW = !!CFG.preview;
+// Presentation demo link (public/preview.js, ?demo=1): demo data, signed in as the demo lead.
+export const DEMO_LINK = !!CFG.demoLink;
 // Demo data on a live site (Settings > Data, per browser, as in Project Atlas): sample
 // operators and shifts kept in this browser; nothing is saved to SharePoint or emailed.
 // Sign-in stays real. These are live bindings: setDemo() flips them in place and the
