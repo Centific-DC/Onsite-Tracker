@@ -227,6 +227,24 @@ An operator who can't make a booked shift asks for a swap and names who is takin
 | `NewShiftID` | text | the taker's new shift when `done` |
 | `Note` | multi-line text | the scheduler's note; required when declined (the operator sees it) |
 
+### `Lotus_GeoAcks`: location notice acknowledgments (append only, 2026-12-03)
+
+Legal sign-off (Judy Huang, 2026-12-03, "Option 2"): operators acknowledge the location-at-clock-in notice in the app before their first clock-in on a phone, and once more when the notice version changes. Every acknowledgment is a row; rows are never edited or deleted, so this is the record Legal asks for. **New list. Not live until `geoClockIn` is turned on** (it stays off until the agency notice period has passed). **No location data in this list, ever:** `SiteId` is the operator's home lab, not where they were.
+
+| Column | Type | Example |
+|---|---|---|
+| `Title` | text | `G-` + `guid()`. The acknowledgment id |
+| `OperatorID`, `Email`, `Name` | text | the caller (`callerEmail` and their `Lotus_Users` row), never from the body |
+| `NoticeVersion` | text | `v1` or `v2` (the app sends `v2`) |
+| `Choice` | text | `accepted` ("I understand") or `declined` ("I'd rather clock in another way") |
+| `AcknowledgedAt` | text | `utcNow()`, ISO UTC. The flow's time, never the device's |
+| `SiteId` | text | `RED` or `MTV` (the caller's `HomeLocation`; the body's `site` only if that's empty) |
+| `SiteTimeZone` | text | IANA name from the body, e.g. `America/Los_Angeles` |
+| `Device` | text | `phone` |
+| `Test` | yes/no | as for `Lotus_Notices` |
+
+Admins export it for Legal from **Reports → Location notice → Download acknowledgments** (CSV columns: `ack_id, operator_id, operator_name, operator_email, notice_version, choice, acknowledged_at_utc, site_id, site_time_zone, acknowledged_at_site_local, device`; the site-local time is worked out from `SiteTimeZone`).
+
 ### `Lotus_Approvals`: approvals for each operator and day (append only)
 
 | Column | Type | Example |
@@ -333,8 +351,8 @@ The app opens the first-run screen at `<app URL>?setup=1`. Once an admin exists,
 Trigger *When an HTTP request is received*, POST, **Anyone**. Body: `{ "action": "all", "from": "yyyy-MM-dd", "token": "…" }`. `from` defaults to 60 days ago.
 
 1. The token check above gives `callerEmail` and the caller's row. Compose `roles` = `split(Roles, ';')`.
-2. Get items from `Lotus_Shifts` with `Date ge '<from>'`, `Lotus_Punches` with `Date ge '<from>'`, `Lotus_FlagResolutions`, `Lotus_Approvals` with `Date ge '<from>'`, `Lotus_Corrections` with `Date ge '<from>'`, `Lotus_Swaps` with `Date ge '<from>'`, all of `Lotus_Strikes` (the history is short and the 30-day count needs older rows), and `Lotus_ClientHours`. Get `Lotus_Users`, `Lotus_Notices` with `WeekStart ge '<from>'` and `Lotus_Templates` too, but only for staff. Read `EmailTestMode`, `RobotNames` and `ScheduleSync` from `Lotus_Settings`, and return `robotNames` = `json(coalesce(RobotNames, '{}'))` to everyone, operators included (names aren't private). Return `scheduleSync` = `json(ScheduleSync)` **to staff only** (it lists operator names); operators and an empty cell get `null`. Return `masterListUrl` = `MasterListUrl` **to staff only** (operators get `""`). The app keeps only the link's document id and file name and drops everything else, such as the sharer's email in `ovuser`. The repo is public, so the link lives only in this column and is never built into the site. Each `schedule` row carries `source` and `sheetKey` too.
-3. **If the caller has only the `operator` role**, keep only rows whose `Email` = `callerEmail` in shifts, punches, approvals, corrections, swaps, strikes and resolutions (resolution keys start with the email). Return `operators` as just their own user row, and `client`, `notices` and `templates` as `[]`. Operators must never receive anyone else's rows.
+2. Get items from `Lotus_Shifts` with `Date ge '<from>'`, `Lotus_Punches` with `Date ge '<from>'`, `Lotus_FlagResolutions`, `Lotus_Approvals` with `Date ge '<from>'`, `Lotus_Corrections` with `Date ge '<from>'`, `Lotus_Swaps` with `Date ge '<from>'`, all of `Lotus_GeoAcks` (`geoAcks`, same shape as `geo_ack` returns), all of `Lotus_Strikes` (the history is short and the 30-day count needs older rows), and `Lotus_ClientHours`. Get `Lotus_Users`, `Lotus_Notices` with `WeekStart ge '<from>'` and `Lotus_Templates` too, but only for staff. Read `EmailTestMode`, `RobotNames` and `ScheduleSync` from `Lotus_Settings`, and return `robotNames` = `json(coalesce(RobotNames, '{}'))` to everyone, operators included (names aren't private). Return `scheduleSync` = `json(ScheduleSync)` **to staff only** (it lists operator names); operators and an empty cell get `null`. Return `masterListUrl` = `MasterListUrl` **to staff only** (operators get `""`). The app keeps only the link's document id and file name and drops everything else, such as the sharer's email in `ovuser`. The repo is public, so the link lives only in this column and is never built into the site. Each `schedule` row carries `source` and `sheetKey` too.
+3. **If the caller has only the `operator` role**, keep only rows whose `Email` = `callerEmail` in shifts, punches, approvals, corrections, swaps, geoAcks, strikes and resolutions (resolution keys start with the email). Return `operators` as just their own user row, and `client`, `notices` and `templates` as `[]`. Operators must never receive anyone else's rows.
    - **The one exception is partners' names** (user decision, 2026-11-05). Before filtering, for each of the caller's shifts, find its partners among the other `Lotus_Shifts` rows of the same `Date` with a different `Email`, leaving out any row that another row's `Replaces` points to:
      - if either shift has a `Pair`, partners are the rows with the **same non-empty `Pair`** (robot and times don't matter);
      - if neither has one, partners are rows with the same `Location` and the same non-empty `Robot` whose time overlaps the caller's by **more than 60 minutes** (so the half-hour handover between shifts doesn't count; an end at or before the start runs past midnight).
@@ -514,6 +532,13 @@ From the 2026-11-23 meeting (Spencer Woods, John Uraya, David): swaps are fine, 
 - `done`: check the taker the same way Save Shift does: `takerEmail` is an active `Lotus_Users` row and isn't the requester; their `HomeLocation` (if set) equals the shift's `Location` (400 otherwise); **no third shift** for them that `Date` (400 `third_shift`, as in `shift_upsert`). Then, in this order: create the taker's shift from `shift` (`Source` = `app`, `Note` = `Swapped from <Name>`); save each `linked` row's `Pair`; delete the `removed` shift **as Delete Shift does** (add its `SheetKey` to `Lotus_SheetSkips` when it has one and its `Date` is today or later, so the Master List sync doesn't put it back). Set `Status` = `done`, `TakerEmail`, `NewShiftID`, `Note`, `ResolvedBy`, `ResolvedAt`. The 24-hour rule is not checked here: the request was on time, and a scheduler may still make the change later.
 - Audit row. Respond `{ "ok": true, "swap": { … }, "shift": { …the new shift, as Read… } | null, "linked": [ … ], "removed": "<ShiftID>" | "" }`.
 - After responding, email the requester the outcome (subject `Your swap for <ddd MMM d>: done` or `: declined`, with the note). The taker is told by the usual "Your schedule changed" email from Schedule → Email schedules, which lists them as changed.
+
+### Location notice on **Lotus Corrections** (`geo_ack`), 2026-12-03
+
+**`geo_ack`**, role `operator`. Body `{ "version": "v2", "choice": "accepted" | "declined", "site": "MTV", "timeZone": "America/Los_Angeles", "device": "phone" }`. **The body never carries a location, and the flow must not accept one:** if any other key is present, ignore it and don't save it.
+1. `version` must be `v1` or `v2`, `choice` must be `accepted` or `declined` (else 400).
+2. Add a `Lotus_GeoAcks` row: `OperatorID`, `Email`, `Name` from the caller; `AcknowledgedAt` = `utcNow()`; `SiteId` = the caller's `HomeLocation` (or `site` if empty); `SiteTimeZone`, `Device`, `NoticeVersion`, `Choice` from the body. Audit row.
+3. Respond `{ "ok": true, "ack": { "id", "operatorId", "email", "name", "version", "choice", "at", "site", "timeZone", "device" } }`. No email.
 
 ### `email_send`: role `scheduler` (and `admin` for welcome and password reset emails)
 

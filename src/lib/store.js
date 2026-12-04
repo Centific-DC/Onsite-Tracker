@@ -480,6 +480,12 @@ export const useStore = create((set, get) => ({
       return out;
     });
   },
+  // Location notice acknowledged: server-confirmed (the flow stamps the time).
+  async geoAck(r) {
+    const x = await api.geoAck(r);
+    get().commit((d) => (d ? { ...d, geoAcks: [...(d.geoAcks || []).filter((y) => y.id !== x.id), x] } : d));
+    return x;
+  },
   // Shift swaps (2026-11-23): server-confirmed, in the background like requests.
   requestSwap(r) {
     return get().background('Sending your swap request', async () => {

@@ -7,6 +7,7 @@ import { openSpots, samePair, shiftTimes } from './schedule.js';
 import { writeFlowName, writeUrlFor } from './routes.js';
 import { mustEmail, normCorrection, normStrike, reasonsFor, standing } from './strikes.js';
 import { normSwap, planSwap, swapCheck, TOO_LATE_TEXT } from './swaps.js';
+import { normGeoAck } from './geoNotice.js';
 import { SHEET_SOURCE, cleanSheetUrl, normScheduleSync, planSheetSync, sheetKey, syncIncludesToday, syncSummary } from './sheetSync.js';
 
 export const storage = {
@@ -193,6 +194,9 @@ const normAll = (d) => ({
   strikes: (d.strikes || []).map(normStrike).filter((x) => x.id && x.email),
   // Shift swap requests (2026-11-23). An operator's Read holds only their own.
   swaps: (d.swaps || []).map(normSwap).filter((x) => x.id && x.email),
+  // Location notice acknowledgments (geoNotice.js). An operator's Read holds only
+  // their own; approvers, reporting and admins get everyone's for the Legal export.
+  geoAcks: (d.geoAcks || []).map(normGeoAck).filter((x) => x.id && x.email),
   audit: d.audit || [],
   // Schedule emails already sent (staff only), the email templates, and whether
   // emails still go to the project alias only (test mode).
@@ -317,6 +321,14 @@ export const api = {
     if (DEMO) return demo.requestSwap(r);
     return normSwap((await paPost(CORRECTIONS_URL, { action: 'swap_request', ...r })).swap || {});
   },
+  // Location notice acknowledged (Legal, 2026-12-03), on the Corrections flow. The app
+  // sends the version, the choice, the operator's lab and its time zone; the flow adds
+  // who (from the token) and when (its own utcNow(), never the device clock). Never
+  // any location: this is about the notice, not where anyone is.
+  async geoAck(r) {
+    if (DEMO) return demo.geoAck(r);
+    return normGeoAck((await paPost(CORRECTIONS_URL, { action: 'geo_ack', version: r.version, choice: r.choice, site: r.site, timeZone: r.timeZone, device: r.device })).ack || {});
+  },
   async cancelSwap(id) {
     if (DEMO) return demo.cancelSwap(id);
     return normSwap((await paPost(CORRECTIONS_URL, { action: 'swap_cancel', id })).swap || {});
@@ -349,7 +361,7 @@ export const demo = {
   load() {
     let d = storage.get(this.KEY, null);
     if (!d) { d = seed(); storage.set(this.KEY, d); }
-    for (const k of ['schedule', 'operators', 'resolutions', 'approvals', 'audit', 'notices', 'templates', 'corrections', 'strikes', 'demoSheet', 'sheetSkips', 'swaps']) d[k] ||= [];
+    for (const k of ['schedule', 'operators', 'resolutions', 'approvals', 'audit', 'notices', 'templates', 'corrections', 'strikes', 'demoSheet', 'sheetSkips', 'swaps', 'geoAcks']) d[k] ||= [];
     d.robotNames ||= {};
     // Demo mode never sends email, so it behaves like test mode.
     d.emailTestMode = true;
@@ -516,6 +528,15 @@ export const demo = {
     const x = normSwap({ id: `W-${crypto.randomUUID().slice(0, 8)}`, shiftId: shift.id, date: shift.date, start: shift.start, end: shift.end, location: locOf(shift), email: shift.email, name: shift.name, operatorId: shift.operatorId, taker: r.taker.trim(), message: String(r.message || '').trim(), status: 'open', requestedAt: new Date().toISOString(), hoursBefore: Math.round(c.hours * 10) / 10 });
     d.swaps.push(x);
     this.save(d, 'swap_request', x.id, null, x);
+    return x;
+  },
+  geoAck(r) {
+    const d = this.load();
+    const me = d.operators.find((o) => o.email === demoActor) || { email: demoActor, name: demoActor, id: '' };
+    if (!['v1', 'v2'].includes(r.version)) throw new Error('Unknown notice version.');
+    const x = normGeoAck({ id: `G-${crypto.randomUUID().slice(0, 8)}`, operatorId: me.id, email: me.email, name: me.name, version: r.version, choice: r.choice, at: new Date().toISOString(), site: r.site || me.location || '', timeZone: r.timeZone || '', device: r.device || '' });
+    d.geoAcks.push(x);
+    this.save(d, 'geo_ack', x.id, null, x);
     return x;
   },
   cancelSwap(id) {

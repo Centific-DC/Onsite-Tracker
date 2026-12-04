@@ -48,6 +48,8 @@ window.ONSITE_CONFIG = {
       days: [0, 1, 2, 3, 4, 5, 6],
       // Minutes before a shift's start when clock-in opens, with a warning.
       graceMinutes: 10,
+      // The lab's time zone (IANA), for local times in the location notice log.
+      timeZone: 'America/Los_Angeles',
     },
     {
       id: 'MTV',
@@ -63,12 +65,18 @@ window.ONSITE_CONFIG = {
       ],
       days: [0, 1, 2, 3, 4, 5, 6],
       graceMinutes: 10,
+      timeZone: 'America/Los_Angeles',
       // California daily overtime: booking someone for more than this many hours on one
       // day here is flagged (never blocked). Any double at this lab is over it. Labs
       // outside California leave it out.
       dailyOvertimeHours: 8,
     },
   ],
+
+  // Location at clock-in (Legal sign-off 2026-12-03). Keep false on the live site
+  // until the agency notice period has passed. On: operators acknowledge the location
+  // notice (src/lib/geoNotice.js) before their first clock-in on a phone.
+  geoClockIn: false,
 
   // Scheduling guardrails.
   weeklyHourCap: 37,

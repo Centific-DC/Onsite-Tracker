@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { toast } from 'sonner';
-import { Check, Clock, LogIn, MapPin, Users } from 'lucide-react';
+import { Check, Clock, Eye, Info, LifeBuoy, LogIn, MapPin, Users } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { CFG, DEMO, LOCATIONS, locationName, locationOfRobot, locOf } from '../lib/config.js';
 import { hasRole } from '../lib/auth.js';
@@ -21,6 +21,7 @@ import { MISSED, RESET_DAYS, standing } from '../lib/strikes.js';
 import { SWAP_CUTOFF_HOURS, SWAP_STATUS, TOO_LATE_TEXT, swapCheck } from '../lib/swaps.js';
 import { OVERTIME_HOURS, weekOutlook, wouldReach } from '../lib/overtime.js';
 import { longDays } from '../lib/rules.js';
+import { GEO_NOTICE, GEO_NOTICE_VERSION, GEO_ON, ackNeeded, geoNoticeLabel, siteTimeZone } from '../lib/geoNotice.js';
 
 // The operator's page. Everyone signs in as themselves, on their phone or on the
 // lab laptop; the laptop signs the operator out again after each clock-in or out.
@@ -128,7 +129,7 @@ function LongDayNote({ long }) {
 }
 
 function Person({ person, onDone, laptop }) {
-  const { data, punch, signOut, fillIn, error: syncError, loadedAt, sync, syncing, punchTries, dismissTry } = useStore();
+  const { data, punch, signOut, fillIn, geoAck, error: syncError, loadedAt, sync, syncing, punchTries, dismissTry } = useStore();
   // A failed refresh used to show only as a red icon; say it in words, with the time of
   // the copy on screen, so nobody trusts an old page (2026-11-17).
   const stale = syncError && !DEMO ? (
@@ -162,6 +163,26 @@ function Person({ person, onDone, laptop }) {
   // a bare Clock in and 0 hours, so someone who stayed on knows how to add the time.
   const autoOut = !st.open && st.last?.type === 'out' && st.last.flag === 'auto' && now - Date.parse(st.last.ts) < 12 * 36e5 ? st.last : null;
   const home = (data.operators || []).find((o) => o.email === person.email)?.location || data.me?.location || '';
+  // Location notice (Legal, 2026-12-03), only while `geoClockIn` is on and only on the
+  // operator's own phone (the lab laptop is one of the other ways to clock in). Asked
+  // before the first clock-in, and once more when the notice version changes.
+  const geoNeed = GEO_ON() && !laptop ? ackNeeded(data.geoAcks, person.email) : '';
+  const geoOk = useRef(false);
+  const [geoPending, setGeoPending] = useState(null); // { run }
+  const geoGate = (run) => (geoNeed && !geoOk.current ? setGeoPending({ run }) : run());
+  const answerGeo = async (choice) => {
+    const run = geoPending?.run;
+    try {
+      await geoAck({ version: GEO_NOTICE_VERSION, choice, site: home, timeZone: siteTimeZone(home), device: 'phone' });
+    } catch (e) {
+      toast.error('Couldn’t save that', { description: `${e.message} Try again.` });
+      return;
+    }
+    geoOk.current = true;
+    setGeoPending(null);
+    if (choice === 'declined') toast('Location stays off', { description: 'You can also clock in on the lab laptop.' });
+    run?.();
+  };
 
   const shift = open ? (data.schedule || []).find((r) => r.id === open.shiftId) : null;
   // A provisional clock-in has no shift, but it has the lab shift it falls in, so the
@@ -197,6 +218,7 @@ function Person({ person, onDone, laptop }) {
   // The punch shows at once and the flow records it in the background with the
   // server's time. If the flow turns it down, the screen goes back and says why.
   function doPunch(type, extra = {}, savedNote = '') {
+    if (type === 'in' && geoNeed && !geoOk.current) return geoGate(() => doPunch(type, extra, savedNote));
     setErr('');
     const who = person.name;
     const tried = triedNote(missed, type, fmtTime);
@@ -374,7 +396,7 @@ function Person({ person, onDone, laptop }) {
       setBusy(false);
     }
   };
-  const pickSpot = (spot) => (!spot.station && robotsAt(spot.location).length > 1 ? setRobotFor({ spot }) : takeSpot(spot, ''));
+  const pickSpot = (spot) => geoGate(() => (!spot.station && robotsAt(spot.location).length > 1 ? setRobotFor({ spot }) : takeSpot(spot, '')));
 
   // Provisional clock-in (Spencer, John and David, 2026-11-23): not on the schedule
   // (a last-minute swap, a schedule slip-up, covering someone) but here to work. It
@@ -460,7 +482,7 @@ function Person({ person, onDone, laptop }) {
         )}
         {!note && <p className="op-hint">{next ? 'The time comes from the server, not your phone.' : spots.length ? 'You can clock in by taking an open spot above.' : 'Not on the schedule but here to work? Clock in for review below.'}</p>}
         {prov.allowed && (
-          <button type="button" className="btn btn-plain btn-block op-provisional" data-tour="op-provisional" disabled={busy} onClick={() => setAskProvisional(true)}>Clock in without a shift</button>
+          <button type="button" className="btn btn-plain btn-block op-provisional" data-tour="op-provisional" disabled={busy} onClick={() => geoGate(() => setAskProvisional(true))}>Clock in without a shift</button>
         )}
         {!canClock && prov.reason === 'third_shift' && <p className="op-hint is-warn" role="status">{THIRD_SHIFT_TEXT}</p>}
         {autoOut && (
@@ -477,6 +499,7 @@ function Person({ person, onDone, laptop }) {
       <WeekWell hours={week.recorded} outlook={outlook} long={long} />
       <div className="op-foot">{signOutLink}</div>
       <ForgotSheet open={forgot} onOpenChange={setForgot} person={person} now={now} />
+      <GeoNoticeSheet open={!!geoPending} update={geoNeed === 'update'} onOpenChange={(v) => !v && setGeoPending(null)} onAnswer={answerGeo} />
       <ProvisionalSheet open={askProvisional} onOpenChange={setAskProvisional} home={home} now={now} busy={busy} outlook={outlook} onConfirm={clockInProvisional} />
       <RobotSheet
         open={!!robotFor}
@@ -493,6 +516,42 @@ function Person({ person, onDone, laptop }) {
 
 // Clock in with no shift booked: which robot, and why. The reason goes to the approvers
 // with the clock-in, and the time counts only once one of them accepts it.
+// The location notice, acknowledged before the first clock-in on a phone. Wording is
+// in src/lib/geoNotice.js (v2, Legal 2026-12-03).
+const GEO_ICONS = { when: LogIn, why: Info, what: MapPin, who: Eye, other: LifeBuoy };
+function GeoNoticeSheet({ open, update, onOpenChange, onAnswer }) {
+  const [busy, setBusy] = useState('');
+  useEffect(() => { if (open) setBusy(''); }, [open]);
+  const answer = async (choice) => { setBusy(choice); try { await onAnswer(choice); } finally { setBusy(''); } };
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Location at clock-in"
+      description={update ? 'We updated this notice. Please read it once more before you clock in.' : 'Lotus uses your phone’s location to confirm you’re at the lab when you clock in. Here’s exactly what that means.'}
+      footer={(
+        <div className="geo-notice-actions">
+          <button type="button" className="btn btn-primary btn-block" disabled={!!busy} onClick={() => answer('accepted')}>{busy === 'accepted' ? 'Saving…' : 'I understand'}</button>
+          <button type="button" className="op-link" disabled={!!busy} onClick={() => answer('declined')}>{busy === 'declined' ? 'Saving…' : 'I’d rather clock in another way'}</button>
+        </div>
+      )}
+    >
+      <ul className="geo-notice">
+        {GEO_NOTICE.map((n) => {
+          const Icon = GEO_ICONS[n.id] || Info;
+          return (
+            <li key={n.id}>
+              <span className="geo-notice-icon" aria-hidden="true"><Icon size={18} /></span>
+              <div><b>{n.title}</b><p>{n.text}</p></div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="op-small geo-notice-version">{geoNoticeLabel()}</p>
+    </Sheet>
+  );
+}
+
 function ProvisionalSheet({ open, onOpenChange, onConfirm, busy, home, now, outlook }) {
   const labs = home ? LOCATIONS.filter((l) => l.id === home) : LOCATIONS;
   const [pick, setPick] = useState('');
