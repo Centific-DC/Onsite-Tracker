@@ -206,7 +206,11 @@ export const useStore = create((set, get) => ({
     const tryId = tmp.id;
     get().setTries((l) => addTry(l, { id: tryId, type: body.type, email: body.email, name: body.name, shiftId: body.shiftId || '', at: tmp.ts }));
     liveTries.add(tryId);
-    const run = get().background(body.type === 'in' ? `${body.name}’s clock-in` : `${body.name}’s clock-out`, () => prev.catch(() => {}).then(() => api.punch(body, token)));
+    // Location at clock-in or out (geofence.js): the screen has already moved on; the
+    // punch goes once the phone has answered (at most a few seconds) with the result only.
+    const geo = body.geoCheck || Promise.resolve(null);
+    const { geoCheck, ...plain } = body; // eslint-disable-line no-unused-vars
+    const run = get().background(body.type === 'in' ? `${body.name}’s clock-in` : `${body.name}’s clock-out`, () => prev.catch(() => {}).then(() => geo).then((g) => api.punch(g ? { ...plain, geo: g.geo, geoSite: g.geoSite } : plain, token)));
     punchChain.set(body.email, run.catch(() => {}));
     run.finally(() => liveTries.delete(tryId)).catch(() => {});
     run.then(

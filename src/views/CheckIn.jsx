@@ -21,7 +21,8 @@ import { MISSED, RESET_DAYS, standing } from '../lib/strikes.js';
 import { SWAP_CUTOFF_HOURS, SWAP_STATUS, TOO_LATE_TEXT, swapCheck } from '../lib/swaps.js';
 import { OVERTIME_HOURS, weekOutlook, wouldReach } from '../lib/overtime.js';
 import { longDays } from '../lib/rules.js';
-import { GEO_NOTICE, GEO_NOTICE_VERSION, GEO_ON, ackNeeded, geoNoticeLabel, siteTimeZone } from '../lib/geoNotice.js';
+import { GEO_NOTICE, GEO_NOTICE_VERSION, GEO_ON, ackNeeded, geoNoticeLabel, latestAck, siteTimeZone } from '../lib/geoNotice.js';
+import { checkAtLab } from '../lib/geofence.js';
 
 // The operator's page. Everyone signs in as themselves, on their phone or on the
 // lab laptop; the laptop signs the operator out again after each clock-in or out.
@@ -168,6 +169,14 @@ function Person({ person, onDone, laptop }) {
   // before the first clock-in, and once more when the notice version changes.
   const geoNeed = GEO_ON() && !laptop ? ackNeeded(data.geoAcks, person.email) : '';
   const geoOk = useRef(false);
+  const geoChoice = useRef('');
+  // One look at the phone's location for this tap (geofence.js): on the phone only,
+  // never for someone who chose another way on the notice. Answers the result only.
+  const geoFor = (site) => {
+    if (!GEO_ON() || laptop) return undefined;
+    const choice = geoChoice.current || latestAck(data.geoAcks, person.email)?.choice;
+    return choice === 'declined' ? Promise.resolve({ geo: 'not_shared', geoSite: site || '' }) : checkAtLab(site);
+  };
   const [geoPending, setGeoPending] = useState(null); // { run }
   const geoGate = (run) => (geoNeed && !geoOk.current ? setGeoPending({ run }) : run());
   const answerGeo = async (choice) => {
@@ -179,6 +188,7 @@ function Person({ person, onDone, laptop }) {
       return;
     }
     geoOk.current = true;
+    geoChoice.current = choice;
     setGeoPending(null);
     if (choice === 'declined') toast('Location stays off', { description: 'You can also clock in on the lab laptop.' });
     run?.();
@@ -223,7 +233,8 @@ function Person({ person, onDone, laptop }) {
     const who = person.name;
     const tried = triedNote(missed, type, fmtTime);
     const note = [extra.note, tried].filter(Boolean).join(' · ');
-    const { shown, saved } = punch({ type, name: person.name, email: person.email, operatorId: person.operatorId, device: laptop ? 'laptop' : 'phone', source: laptop ? 'laptop' : 'phone', ...extra, ...(note ? { note } : {}) });
+    const geoCheck = extra.geoCheck || geoFor(extra.location || open?.location || home);
+    const { shown, saved } = punch({ type, name: person.name, email: person.email, operatorId: person.operatorId, device: laptop ? 'laptop' : 'phone', source: laptop ? 'laptop' : 'phone', ...extra, ...(note ? { note } : {}), ...(geoCheck ? { geoCheck } : {}) });
     const t = new Date(shown.ts);
     // On a phone a clock-in goes straight to the running timer; the laptop shows a
     // confirmation and signs out for the next operator.
@@ -232,8 +243,11 @@ function Person({ person, onDone, laptop }) {
     setReason('');
     saved.then((p) => {
       const at = new Date(p.ts);
+      // Never a block: the time is saved; a manager confirms they were at the lab.
+      const geoNote = p.geo === 'fail' ? 'Location not confirmed: your phone didn’t place you at the lab. Your time is saved; your manager will confirm it.' : p.geo === 'unavailable' ? 'Location not confirmed: your phone couldn’t share it. Your time is saved; your manager will confirm it.' : '';
       toast.success(type === 'in' ? `${laptop ? `${who}: c` : 'C'}locked in at ${fmtTime(at)}` : `${laptop ? `${who}: c` : 'C'}locked out at ${fmtTime(at)}`, {
-        description: type === 'out' && extra.flag ? (DEMO ? 'Demo mode: no email was sent to your manager.' : 'Your manager has been told.') : savedNote || (p.grace ? `${p.grace} min before your shift, logged for review.` : 'Saved.'),
+        ...(geoNote ? { duration: 10000 } : {}),
+        description: geoNote || (type === 'out' && extra.flag ? (DEMO ? 'Demo mode: no email was sent to your manager.' : 'Your manager has been told.') : savedNote || (p.grace ? `${p.grace} min before your shift, logged for review.` : 'Saved.')),
       });
     }, (e) => {
       // Already clocked in on the server: the screen switches to Clock out by itself.
@@ -259,12 +273,14 @@ function Person({ person, onDone, laptop }) {
     setErr('');
     setRobotFor(null);
     const from = fmtTime(times.start);
-    const { saved } = punch({ type: 'out', name: person.name, email: person.email, operatorId: person.operatorId, device: laptop ? 'laptop' : 'phone', source: laptop ? 'laptop' : 'phone' });
+    // One location look covers both: the tap is one moment at one lab.
+    const geoCheck = geoFor(locOf(r));
+    const { saved } = punch({ type: 'out', name: person.name, email: person.email, operatorId: person.operatorId, device: laptop ? 'laptop' : 'phone', source: laptop ? 'laptop' : 'phone', ...(geoCheck ? { geoCheck } : {}) });
     saved.catch((e) => {
       setErr(`Didn't save: ${e.message}. Try again, or tell your lead the time.`);
       toast.error(`${laptop ? `${person.name}’s ` : 'Your '}clock-out from the ${from} shift didn't save`, { description: e.message, duration: 15000 });
     });
-    doPunch('in', { shiftId: r.id, location: locOf(r), station }, `Clocked out of your ${from} shift first. Each shift is recorded on its own.`);
+    doPunch('in', { shiftId: r.id, location: locOf(r), station, ...(geoCheck ? { geoCheck } : {}) }, `Clocked out of your ${from} shift first. Each shift is recorded on its own.`);
   }
   const startSwitch = () => {
     const r = following;

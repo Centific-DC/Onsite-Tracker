@@ -8,6 +8,7 @@ import { writeFlowName, writeUrlFor } from './routes.js';
 import { mustEmail, normCorrection, normStrike, reasonsFor, standing } from './strikes.js';
 import { normSwap, planSwap, swapCheck, TOO_LATE_TEXT } from './swaps.js';
 import { normGeoAck } from './geoNotice.js';
+import { GEO_RESULTS } from './geofence.js';
 import { SHEET_SOURCE, cleanSheetUrl, normScheduleSync, planSheetSync, sheetKey, syncIncludesToday, syncSummary } from './sheetSync.js';
 
 export const storage = {
@@ -115,6 +116,10 @@ export function normPunch(p) {
     // so Auto clock-out can close it like a booked shift.
     template: String(p.template ?? p.Template ?? ''),
     until: isoOrEmpty(p.until ?? p.PlannedEnd),
+    // Location at clock-in or out (geofence.js), only while geoClockIn is on: the result
+    // and the lab it was checked against. Never a position.
+    geo: GEO_RESULTS.includes(String(p.geo ?? p.Geo ?? '')) ? String(p.geo ?? p.Geo) : '',
+    geoSite: String(p.geoSite ?? p.GeoSite ?? ''),
   };
 }
 
@@ -228,6 +233,11 @@ export const normNotice = (n) => {
   };
 };
 
+// What a punch sends: the body as given, with the location result kept to `geo` and
+// `geoSite` only. Anything else location-like is dropped, so a position can't ride along.
+const NO_SEND = /^(geoCheck|lat|lng|lon|latitude|longitude|coords|position|accuracy)$/i;
+export const punchBody = (b) => Object.fromEntries(Object.entries(b).filter(([k, v]) => !NO_SEND.test(k) && !(k === 'geo' && v && !GEO_RESULTS.includes(v))));
+
 // Every call goes through here, so the live flows and demo mode take the same shapes
 // (docs/lotus-flows.md). In live mode the flows check the caller's role; in demo,
 // anything goes and the audit trail is kept in this browser.
@@ -240,7 +250,7 @@ export const api = {
   // signed out for the next person since.
   async punch(body, token) {
     if (DEMO) return demo.punch(body);
-    const out = await paPost(WRITE_URL, { action: 'punch', ...body, deviceTs: new Date().toISOString(), ...(token ? { token } : {}) }, { keepalive: true });
+    const out = await paPost(WRITE_URL, { action: 'punch', ...punchBody(body), deviceTs: new Date().toISOString(), ...(token ? { token } : {}) }, { keepalive: true });
     return normPunch(out.punch);
   },
   // Admins only: the whole map of robot names, { "Robot 3": "franka-thor-02" }.
@@ -399,6 +409,7 @@ export const demo = {
       if (open?.type === 'in') b = { ...b, shiftId: open.shiftId, location: open.location, station: open.station };
     }
     // The time is always now, whatever the request says: no backdating.
+    b = punchBody(b);
     const p = normPunch({ ...b, id: crypto.randomUUID(), ts: new Date().toISOString() });
     d.punches.push(p);
     this.save(d, 'punch', p.id, null, p);

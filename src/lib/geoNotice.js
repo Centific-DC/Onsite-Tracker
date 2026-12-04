@@ -19,9 +19,9 @@ export const GEO_ON = () => CFG.geoClockIn === true;
 export const GEO_NOTICE_VERSION = 'v2';
 export const GEO_NOTICE_DATE = 'December 2026';
 
-// TO CONFIRM (2026-12-03): how long the yes/no result is kept. A placeholder on purpose:
-// don't fill it in until Legal and the business give the period.
-export const GEO_RETENTION = '[X months]';
+// How long the yes/no result is kept: to the end of the project (David, 2026-12-03).
+// Changing it changes the notice, so bump GEO_NOTICE_VERSION with it.
+export const GEO_RETENTION = 'until the project ends';
 
 // TO CONFIRM: the business still has to agree to this promise (Legal, 2026-12-03).
 export const GEO_NO_PENALTY = 'Choosing another way to clock in won’t affect your shifts or standing on the project.';
@@ -32,7 +32,7 @@ export const GEO_PURPOSE = 'Used only to verify on-site attendance and keep time
 export const GEO_NOTICE = [
   { id: 'when', title: 'Only when you clock in or out', text: 'Lotus checks your location once, at the moment you tap Clock in or Clock out. Never in the background, and never when you’re off shift.' },
   { id: 'why', title: 'Why we ask', text: GEO_PURPOSE },
-  { id: 'what', title: 'We keep a yes or no, not where you were', text: `Lotus saves only whether you were at the lab, like “At Redmond Lab”. Your GPS location is not stored. We keep that yes or no for ${GEO_RETENTION}.` },
+  { id: 'what', title: 'We keep a yes or no, not where you were', text: `Lotus saves only whether you were at the lab, like “At Redmond Lab”. Your GPS location is not stored. We keep that yes or no ${GEO_RETENTION}.` },
   // Agencies: no Lotus report, export, email or shared sheet carries the result (see
   // GEO_ACK_COLUMNS and the approved-hours export), so "and your agency" isn't here.
   { id: 'who', title: 'Who sees it', text: 'Your lead, schedulers and admins see the result next to your clock-in. Other operators never do.' },

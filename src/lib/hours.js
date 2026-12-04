@@ -24,7 +24,7 @@ export function buildSessions(punches, now = new Date()) {
   const noout = (p) => ({ kind: 'noout', at: new Date(p.ts), name: p.name, email: p.email, station: p.station, location: p.location || '', shiftId: p.shiftId || '', ...prov(p) });
   const make = (inP, end, extra) => {
     const start = new Date(inP.ts);
-    return { name: inP.name, email: inP.email, station: inP.station, location: inP.location || '', shiftId: inP.shiftId || '', grace: inP.grace || 0, source: inP.source || '', start, end, day: dayKey(start), hours: hoursBetween(start, end), inNote: inP.flag === 'provisional' ? '' : inP.note || '', ...prov(inP), ...extra };
+    return { name: inP.name, email: inP.email, station: inP.station, location: inP.location || '', shiftId: inP.shiftId || '', grace: inP.grace || 0, source: inP.source || '', start, end, day: dayKey(start), hours: hoursBetween(start, end), inNote: inP.flag === 'provisional' ? '' : inP.note || '', geoIn: inP.geo || '', geoSite: inP.geoSite || '', ...prov(inP), ...extra };
   };
   for (const list of byEmail.values()) {
     let cur = null;
@@ -33,7 +33,7 @@ export function buildSessions(punches, now = new Date()) {
         if (cur) issues.push(noout(cur));
         cur = p;
       } else if (cur) {
-        const s = make(cur, new Date(p.ts), { early: p.flag === 'early', auto: p.flag === 'auto', note: p.note, live: false });
+        const s = make(cur, new Date(p.ts), { early: p.flag === 'early', auto: p.flag === 'auto', note: p.note, live: false, geoOut: p.geo || '' });
         sessions.push(s);
         if (s.early) issues.push({ kind: 'early', at: s.end, name: s.name, email: s.email, station: s.station, hours: s.hours, note: s.note });
         cur = null;

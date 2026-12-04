@@ -4,6 +4,9 @@ import { useStore } from '../lib/store.js';
 import { buildSessions } from '../lib/hours.js';
 import { dayKey, fmtLongDay, fmtTime, pad, parseDay, fmtHrsU } from '../lib/time.js';
 import { Group, Row, Segmented, Tag } from '../components/ui.jsx';
+// Location at clock-in or out (off until geoClockIn is on). Shown to staff only, and
+// left out of the raw CSV so the result never travels with exported files.
+import { GEO } from '../lib/geofence.js';
 import { ISSUE, issueDetail } from './Today.jsx';
 import { STATUS, dayPlan, unscheduledIns } from '../lib/schedule.js';
 import { download } from '../lib/csv.js';
@@ -104,7 +107,7 @@ export function Records() {
             <Row
               key={it.p.id}
               leading={<span className={`row-icon icon-${it.p.type}`}>{it.p.type === 'in' ? <LogIn size={16} /> : <LogOut size={16} />}</span>}
-              title={<>{it.p.name}{it.p.flag === 'auto' ? <Tag tone="warn">Auto clock-out</Tag> : it.p.flag === 'provisional' ? <Tag tone="warn">Provisional</Tag> : it.p.flag && <Tag tone="bad">Left early</Tag>}{offIds.has(it.p.id) && it.p.flag !== 'provisional' && <Tag tone="warn">Not on the schedule</Tag>}</>}
+              title={<>{it.p.name}{it.p.flag === 'auto' ? <Tag tone="warn">Auto clock-out</Tag> : it.p.flag === 'provisional' ? <Tag tone="warn">Provisional</Tag> : it.p.flag && <Tag tone="bad">Left early</Tag>}{offIds.has(it.p.id) && it.p.flag !== 'provisional' && <Tag tone="warn">Not on the schedule</Tag>}{GEO[it.p.geo] && <Tag tone={GEO[it.p.geo].tone}>{GEO[it.p.geo].label}</Tag>}</>}
               subtitle={`${it.p.type === 'in' ? 'In' : 'Out'} · ${locationName(locOf(it.p))} · ${robotTitle(it.p.station)}${it.p.note ? ` · “${it.p.note}”` : ''}`}
               trailing={<span className="mono-num">{fmtTime(it.at)}</span>}
             />

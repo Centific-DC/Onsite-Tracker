@@ -147,6 +147,8 @@ When a scheduler removes a shift the Master List sync made, the sync must not ad
 | `PlannedEnd` | text | provisional `IN` only: ISO UTC end of that lab shift, used by Auto clock-out (§7). **New column (2026-11-23)** |
 | `Note` | text | the operator's reason for leaving early |
 | `DeviceTime` | text | the device clock, for audits only |
+| `Geo` | text | location at this clock-in or out, **only while `geoClockIn` is on** (2026-12-03): `pass`, `fail`, `unavailable`, `not_shared`, or empty. **New column.** Decided on the phone; the flow never sees a position |
+| `GeoSite` | text | the lab `Geo` was checked against, e.g. `MTV`. **New column** |
 
 ### `Lotus_FlagResolutions`: a manager's decision on each flag
 
@@ -391,7 +393,9 @@ Trigger as above (**Anyone**). Body: `{ "action": "...", "token": "…", ...fiel
 
 ### `punch`: role `operator`
 
-Body: `{ "type": "in" | "out", "shiftId": "", "location": "", "station": "", "device": "laptop" | "phone", "flag": "", "note": "", "deviceTs": "", "provisional": false, "template": "", "until": "" }`. The last three are only for a provisional clock-in (below).
+Body: `{ "type": "in" | "out", "shiftId": "", "location": "", "station": "", "device": "laptop" | "phone", "flag": "", "note": "", "deviceTs": "", "provisional": false, "template": "", "until": "", "geo": "", "geoSite": "" }`. `provisional`, `template` and `until` are only for a provisional clock-in (below).
+
+**Location (`geo`, `geoSite`), Legal sign-off 2026-12-03, only while `geoClockIn` is on.** The phone checks itself against the lab's geofence at the tap and sends only the result: `pass`, `fail`, `unavailable` (the phone couldn't say) or `not_shared` (the operator chose another way on the notice). Save `geo` to `Geo` only if it is one of those four, otherwise save empty; save `geoSite` to `GeoSite`. **Never accept or save a position:** the app never sends one, and if a body ever carries `lat`, `lon`, `latitude`, `longitude`, `coords`, `position` or `accuracy`, drop them without saving. A result other than `pass` never refuses the punch: the app shows a "Location not confirmed" flag in Review for the manager. Turn on **Secure inputs** on this flow's trigger, so run history doesn't keep the caller's IP address in its headers. `Read` returns `geo` and `geoSite` on each punch.
 
 **Clock-in (`type` = `in`):**
 1. With a `shiftId`, get that shift. It must exist, and its `Email` must equal `callerEmail`, else 404.

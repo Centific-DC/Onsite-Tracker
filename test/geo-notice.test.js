@@ -17,9 +17,10 @@ describe('the notice, v2', () => {
     expect(GEO_NOTICE_VERSION).toBe('v2');
     expect(geoNoticeLabel()).toMatch(/^Notice v2 · /);
   });
-  it('has the retention placeholder, not a guessed period', () => {
-    expect(GEO_RETENTION).toBe('[X months]');
-    expect(text).toContain('for [X months]');
+  it('keeps the result until the project ends (David, 2026-12-03)', () => {
+    expect(GEO_RETENTION).toBe('until the project ends');
+    expect(text).toContain('We keep that yes or no until the project ends.');
+    expect(text).not.toContain('[X months]');
   });
   it('has the purpose line', () => {
     expect(GEO_PURPOSE).toBe('Used only to verify on-site attendance and keep time records accurate.');
@@ -74,13 +75,17 @@ describe('the acknowledgment log', () => {
   });
 });
 
-// Legal's rule: no GPS coordinates anywhere. Today the app never asks for a location
-// at all; this fails if someone adds a location call without a review.
-describe('no location APIs in the app', () => {
+// Legal's rule: location only at clock-in and clock-out, decided on the phone, never
+// stored. Only src/lib/geofence.js may ask for it, once per tap, and never watch it.
+describe('location APIs only in the geofence check', () => {
   const files = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.(js|jsx)$/.test(p) ? [p] : []; });
-  it('src and public never call the browser’s geolocation', () => {
-    for (const f of [...files('src'), ...files('public')]) {
-      expect(readFileSync(f, 'utf8'), f).not.toMatch(/navigator\.geolocation|getCurrentPosition|watchPosition|latitude|longitude/);
+  const all = [...files('src'), ...files('public')];
+  it('nobody else asks the browser for a location', () => {
+    for (const f of all.filter((x) => !x.endsWith(join('lib', 'geofence.js')))) {
+      expect(readFileSync(f, 'utf8'), f).not.toMatch(/navigator\.geolocation|getCurrentPosition|watchPosition|\.coords\b/);
     }
+  });
+  it('the check never watches in the background', () => {
+    expect(readFileSync('src/lib/geofence.js', 'utf8')).not.toMatch(/watchPosition|setInterval|console\./);
   });
 });

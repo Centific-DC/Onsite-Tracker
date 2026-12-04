@@ -1,4 +1,5 @@
 import { CFG, LOCATIONS, isTracked, locOf, locationName, trackingFrom } from './config.js';
+import { needsGeoReview } from './geofence.js';
 import { addDays, dayKey, fmtTime, parseDay } from './time.js';
 import { buildSessions } from './hours.js';
 import { SWITCH_GAP_MIN, bookedHours, nextBackToBack, prevBackToBack, shiftTimes } from './schedule.js';
@@ -28,6 +29,10 @@ export const FLAG = {
   provisional: { label: 'Provisional clock-in', tone: 'warn', time: true },
   // An admin corrected the times for a shift after a missed clock-in or out request.
   corrected: { label: 'Corrected', tone: 'muted', time: false, info: true },
+  // Location at clock-in or out wasn't confirmed (geofence.js, off until geoClockIn is
+  // on): not at the lab, the phone couldn't say, or they chose another way. Never
+  // blocks; the manager confirms they were there, which is the other way to clock in.
+  location: { label: 'Location not confirmed', tone: 'warn', time: false },
 };
 
 const MIN = 1 / 60;
@@ -102,6 +107,13 @@ export function reviewDays(data, from, to, now = new Date(), { trackFrom = track
       const p = r && prevBackToBack(data.schedule, r);
       return !!p && d.sessions.some((x) => x !== s && x.shiftId === p.id && !x.live && gapOk(x.end, s.start));
     };
+
+    // Location at clock-in or out: anything but `pass` asks the manager to confirm.
+    const geoWord = { fail: 'not at the lab', unavailable: 'the phone couldn’t say where', not_shared: 'chose another way' };
+    for (const s of d.sessions) {
+      const bits = [needsGeoReview(s.geoIn) && `clock-in ${hm(s.start)}: ${geoWord[s.geoIn]}`, !s.live && needsGeoReview(s.geoOut) && `clock-out ${hm(s.end)}: ${geoWord[s.geoOut]}`].filter(Boolean);
+      if (bits.length) flag('location', `Confirm they were at the lab · ${bits.join(' · ')}`, { ref: +s.start });
+    }
 
     let inShift = 0;
     for (const s of d.sessions) {
