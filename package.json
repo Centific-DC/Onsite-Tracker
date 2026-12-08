@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo:geo": "vite --mode geodemo",
     "build": "vite build",
     "preview": "vite preview",
     "start": "node server/index.mjs",

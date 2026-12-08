@@ -253,3 +253,14 @@
 .geo-notice p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: var(--op-sub); text-wrap: pretty; }
 .geo-notice-version { margin-top: 16px; }
 .geo-notice-actions { display: grid; gap: 4px; justify-items: center; width: 100%; }
+
+/* Localhost location demo only (src/lib/geoDemo.js): what the "phone" answers. Dashed,
+   so nobody mistakes it for part of the operator page. */
+.geo-demo { margin-top: 16px; padding: 12px; border: 1.5px dashed var(--op-sub); border-radius: 16px; display: grid; gap: 8px; justify-items: center; font-family: var(--op-sans); }
+.geo-demo-label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--op-sub); }
+.geo-demo-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.geo-demo-pick button { border: 0; border-radius: 999px; padding: 8px 12px; min-height: 36px; background: var(--op-bg); box-shadow: var(--op-out-small); font: inherit; font-size: 13px; font-weight: 500; color: var(--op-sub); cursor: pointer; transition: box-shadow 160ms var(--ease-out), color 160ms var(--ease-out); }
+.geo-demo-pick button.is-on { box-shadow: var(--op-in-shallow); color: var(--op-ink); font-weight: 600; }
+.geo-demo-pick button:active { box-shadow: var(--op-in-shallow); }
+.geo-demo-reset { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .geo-demo-pick button { transition: none; } }

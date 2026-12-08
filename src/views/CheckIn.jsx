@@ -7,7 +7,7 @@ import { CFG, DEMO, LOCATIONS, locationName, locationOfRobot, locOf } from '../l
 import { hasRole } from '../lib/auth.js';
 import { SignIn } from './SignIn.jsx';
 import { statusOf } from '../lib/hours.js';
-import { alreadyClockedIn } from '../lib/api.js';
+import { alreadyClockedIn, geoDemoReset } from '../lib/api.js';
 import { missedFor, triedNote } from '../lib/punchTries.js';
 import { THIRD_SHIFT_TEXT, clockWindow, myShiftsToday, nextShift, provisionalCheck, provisionalSlot } from '../lib/attendance.js';
 import { nextBackToBack, openSpots, partnersOf, robotLabel, shiftTimes } from '../lib/schedule.js';
@@ -23,6 +23,7 @@ import { OVERTIME_HOURS, weekOutlook, wouldReach } from '../lib/overtime.js';
 import { longDays } from '../lib/rules.js';
 import { GEO_NOTICE, GEO_NOTICE_VERSION, GEO_ON, ackNeeded, geoNoticeLabel, latestAck, siteTimeZone } from '../lib/geoNotice.js';
 import { checkAtLab } from '../lib/geofence.js';
+import { DEMO_PHONE, GEO_DEMO, demoCheckAtLab, demoPhone, setDemoPhone } from '../lib/geoDemo.js';
 
 // The operator's page. Everyone signs in as themselves, on their phone or on the
 // lab laptop; the laptop signs the operator out again after each clock-in or out.
@@ -47,7 +48,7 @@ export function CheckIn() {
     : <Person person={person} onDone={setDone} laptop={laptop} />;
   return (
     <div className="checkin-layout">
-      <div className="checkin-primary">{primary}</div>
+      <div className="checkin-primary">{primary}{GEO_DEMO() && !laptop && <GeoDemoBar email={person.email} />}</div>
       <aside className="checkin-aside" aria-label="Your time"><MyTime person={person} /></aside>
     </div>
   );
@@ -175,8 +176,11 @@ function Person({ person, onDone, laptop }) {
   const geoFor = (site) => {
     if (!GEO_ON() || laptop) return undefined;
     const choice = geoChoice.current || latestAck(data.geoAcks, person.email)?.choice;
-    return choice === 'declined' ? Promise.resolve({ geo: 'not_shared', geoSite: site || '' }) : checkAtLab(site);
+    return choice === 'declined' ? Promise.resolve({ geo: 'not_shared', geoSite: site || '' }) : (GEO_DEMO() ? demoCheckAtLab(site) : checkAtLab(site));
   };
+  // Asked again (a new notice version, or the localhost demo's "Show the notice again"):
+  // forget this page's earlier answer.
+  useEffect(() => { if (geoNeed) { geoOk.current = false; geoChoice.current = ''; } }, [geoNeed]);
   const [geoPending, setGeoPending] = useState(null); // { run }
   const geoGate = (run) => (geoNeed && !geoOk.current ? setGeoPending({ run }) : run());
   const answerGeo = async (choice) => {
@@ -532,6 +536,29 @@ function Person({ person, onDone, laptop }) {
 
 // Clock in with no shift booked: which robot, and why. The reason goes to the approvers
 // with the clock-in, and the time counts only once one of them accepts it.
+// Localhost demo only (geoDemo.js): the presenter picks what the "phone" answers at the
+// next tap. Nothing reads a real location in the demo.
+function GeoDemoBar({ email }) {
+  const sync = useStore((st) => st.sync);
+  const [v, setV] = useState(demoPhone());
+  const onReset = async () => {
+    await geoDemoReset(email);
+    await sync();
+    toast('Notice reset', { description: 'The next clock-in on this phone shows the location notice again.' });
+  };
+  return (
+    <div className="geo-demo" role="group" aria-label="Demo: what the phone answers">
+      <span className="geo-demo-label">Location demo · the phone is</span>
+      <div className="geo-demo-pick">
+        {DEMO_PHONE.map((o) => (
+          <button key={o.id} type="button" aria-pressed={v === o.id} className={v === o.id ? 'is-on' : ''} onClick={() => { setDemoPhone(o.id); setV(o.id); }}>{o.label}</button>
+        ))}
+      </div>
+      <button type="button" className="link geo-demo-reset" onClick={onReset}>Show the notice again</button>
+    </div>
+  );
+}
+
 // The location notice, acknowledged before the first clock-in on a phone. Wording is
 // in src/lib/geoNotice.js (v2, Legal 2026-12-03).
 const GEO_ICONS = { when: LogIn, why: Info, what: MapPin, who: Eye, other: LifeBuoy };

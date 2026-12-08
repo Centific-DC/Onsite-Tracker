@@ -9,6 +9,7 @@ import { mustEmail, normCorrection, normStrike, reasonsFor, standing } from './s
 import { normSwap, planSwap, swapCheck, TOO_LATE_TEXT } from './swaps.js';
 import { normGeoAck } from './geoNotice.js';
 import { GEO_RESULTS } from './geofence.js';
+import { GEO_DEMO } from './geoDemo.js';
 import { SHEET_SOURCE, cleanSheetUrl, normScheduleSync, planSheetSync, sheetKey, syncIncludesToday, syncSummary } from './sheetSync.js';
 
 export const storage = {
@@ -362,12 +363,22 @@ export const api = {
   },
 };
 
+// Localhost location demo only (geoDemo.js): forget this operator's acknowledgments,
+// so the presenter can show the notice again.
+export async function geoDemoReset(email) {
+  if (!GEO_DEMO()) return;
+  const d = demo.load();
+  d.geoAcks = d.geoAcks.filter((x) => x.email !== email);
+  storage.set(demo.KEY, d);
+}
+
 // Who the demo is signed in as; the audit trail and approvals record it.
 let demoActor = 'demo';
 export const setDemoActor = (email) => { demoActor = email || 'demo'; };
 
 export const demo = {
-  KEY: 'lotus-demo-v7',
+  // The localhost location demo keeps its own copy, with sample location results.
+  get KEY() { return GEO_DEMO() ? 'lotus-demo-v7-geo' : 'lotus-demo-v7'; },
   load() {
     let d = storage.get(this.KEY, null);
     if (!d) { d = seed(); storage.set(this.KEY, d); }
@@ -850,5 +861,43 @@ function seed() {
   // A swap request waiting for a scheduler (demo): a Redmond shift a few days out.
   const swapOf = schedule.find((r) => r.location === R.id && shiftTimes(r).start - now > 3 * 864e5);
   const swaps = swapOf ? [{ id: `W-demo${seq++}`, shiftId: swapOf.id, date: swapOf.date, start: swapOf.start, end: swapOf.end, location: swapOf.location, email: swapOf.email, name: swapOf.name, operatorId: swapOf.operatorId, taker: 'Sky Patel', message: 'Demo: family event that day, Sky agreed to take it.', status: 'open', requestedAt: new Date(+now - 2 * 36e5).toISOString(), hoursBefore: Math.round((shiftTimes(swapOf).start - now) / 36e5) }] : [];
-  return { operators: ops, punches, client: [{ week: dayKey(start), hours: 61.5 }], schedule, resolutions: [], approvals, audit: [], notices, templates: [], corrections, strikes, demoSheet, sheetSkips: [], scheduleSync: null, swaps };
+  const geoAcks = GEO_DEMO() ? geoDemoSeed(punches, ops, start) : [];
+  return { operators: ops, punches, client: [{ week: dayKey(start), hours: 61.5 }], schedule, resolutions: [], approvals, audit: [], notices, templates: [], corrections, strikes, demoSheet, sheetSkips: [], scheduleSync: null, swaps, geoAcks };
+}
+
+// Localhost location demo (geoDemo.js): sample results so Review, Records and the
+// acknowledgment export have something to show. Demo data, never real people.
+// - Most operators clock in on their phones and accepted notice v2: "At the lab".
+// - Taylor once tapped Clock in from the car park ("Not at the lab"); Priya's phone
+//   once couldn't say ("Location unavailable").
+// - Lena chose another way on the notice: "Location not shared".
+// - Sam accepted v1 only, so he is asked again on his next clock-in (the export shows it).
+// - Casey (no-show today, so she can clock in late now) and the laptop crews (Drew,
+//   Reese, Mountain View, Sky) have never seen the notice, so any
+//   of them can be picked to show it fresh.
+function geoDemoSeed(punches, ops, start) {
+  const laptopOnly = new Set(['Drew Sato', 'Reese Park', 'Alex Moreno', 'Blair Kim', 'Cameron Wu', 'Dana Ito', 'Sky Patel', 'Casey Novak']);
+  const first = {};
+  for (const p of punches) {
+    if (laptopOnly.has(p.name) || p.source === 'system') continue;
+    p.source = 'phone';
+    p.device = 'phone';
+    p.geo = p.name === 'Lena Ross' ? 'not_shared' : 'pass';
+    p.geoSite = p.location;
+    first[p.email] ||= p;
+  }
+  const lastIn = (name, n) => punches.filter((p) => p.name === name && p.type === 'in').slice(-n)[0];
+  const t = lastIn('Taylor Brooks', 2);
+  if (t) t.geo = 'fail';
+  const pr = lastIn('Priya Raman', 1);
+  if (pr) pr.geo = 'unavailable';
+  return ops.filter((o) => first[o.email]).map((o, i) => {
+    const at = new Date(Date.parse(first[o.email].ts) - 2 * 6e4);
+    const v1 = o.name === 'Sam Okafor';
+    return {
+      id: `G-demo${i + 1}`, operatorId: o.id, email: o.email, name: o.name,
+      version: v1 ? 'v1' : 'v2', choice: o.name === 'Lena Ross' ? 'declined' : 'accepted',
+      at: (v1 ? new Date(Math.min(+at, +start)) : at).toISOString(), site: o.location, timeZone: 'America/Los_Angeles', device: 'phone',
+    };
+  });
 }

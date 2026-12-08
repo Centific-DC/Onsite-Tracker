@@ -1,4 +1,5 @@
 import { CFG, locationById } from './config.js';
+import { GEO_DEMO } from './geoDemo.js';
 
 // Location at clock-in: the notice operators acknowledge in the app, and the log of
 // those acknowledgments (Legal sign-off, Judy Huang, 2026-12-03, "Option 2": agencies
@@ -12,7 +13,8 @@ import { CFG, locationById } from './config.js';
 //   off shift.
 // - Only the result is kept (at the lab or not, and which lab). Never GPS coordinates.
 // - Anyone can clock in another way: the lab laptop, or a clock-in a manager approves.
-export const GEO_ON = () => CFG.geoClockIn === true;
+// The localhost demo (geoDemo.js) turns it on for demo data only.
+export const GEO_ON = () => CFG.geoClockIn === true || GEO_DEMO();
 
 // Bump this when the wording changes. Anyone whose latest acknowledgment is an older
 // version is asked once more, on their next clock-in.

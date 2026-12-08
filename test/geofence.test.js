@@ -108,3 +108,10 @@ describe('Review asks the manager, never blocks', () => {
     expect(needsGeoReview('pass')).toBe(false);
   });
 });
+
+describe('localhost location demo', () => {
+  it('is off unless started with npm run demo:geo on localhost', async () => {
+    const { GEO_DEMO } = await import('../src/lib/geoDemo.js');
+    expect(GEO_DEMO()).toBe(false);
+  });
+});
