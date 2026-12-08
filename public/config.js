@@ -84,6 +84,11 @@ window.ONSITE_CONFIG = {
   // notice (src/lib/geoNotice.js) before their first clock-in on a phone, and the phone
   // is asked once at each clock-in and clock-out (src/lib/geofence.js).
   geoClockIn: false,
+  // Today › Map (staff only, while geoClockIn is on): the map tiles behind each lab and
+  // its clock-in area. Empty = OpenStreetMap's public tiles. Any {z}/{x}/{y} tile URL
+  // works; give its attribution too.
+  mapTiles: '',
+  mapAttribution: '',
 
   // Scheduling guardrails.
   weeklyHourCap: 37,

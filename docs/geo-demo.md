@@ -46,7 +46,13 @@ the operator page picks what the "phone" answers at the next tap: **At the lab**
 7. **Review**, previous week: Taylor Brooks has **Location not confirmed** (one
    clock-in away from the lab). Lena Ross chose another way; Priya Raman's phone
    couldn't say once. A finished day with a non-`pass` result needs a manager's check.
-8. **Reports → Location notice → Download acknowledgments**: one row per
+8. **Today → Map**: pick Redmond or Mountain View. The map flies to the lab and
+   draws its 150 m clock-in area. It never shows where an operator is (Legal): the
+   list below it gives each booked operator's status and the result Lotus kept at
+   their clock-in and clock-out (At the lab, Not at the lab, Lab laptop…).
+   Map tiles are OpenStreetMap's public tiles; set `mapTiles` in `public/config.js`
+   to use another source.
+9. **Reports → Location notice → Download acknowledgments**: one row per
    acknowledgment (operator ID, notice version, choice, UTC time and lab time zone).
    Sam Okafor only acknowledged v1, so he is asked again on his next clock-in.
 

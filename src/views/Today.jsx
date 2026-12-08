@@ -5,7 +5,10 @@ import { CFG, LOCATIONS, locOf, locationName } from '../lib/config.js';
 import { buildSessions, union } from '../lib/hours.js';
 import { addDays, dayKey, fmtDay, fmtLongDay, fmtTime, hoursBetween, fmtHrsU, mondayOf } from '../lib/time.js';
 import { go, useNow } from '../lib/hooks.js';
-import { Avatar, Group, Num, Row, Tag } from '../components/ui.jsx';
+import { Avatar, Group, Num, Row, Segmented, Tag } from '../components/ui.jsx';
+import { LayoutList, Map as MapIcon } from 'lucide-react';
+import { GEO_ON } from '../lib/geoNotice.js';
+import { LabMapView, MAP_LABS } from './LabMap.jsx';
 import { RobotLanes } from '../components/RobotLanes.jsx';
 import { ShiftSheet } from '../components/ShiftSheet.jsx';
 import { backfillStart, backfills, dayPlan, robotLabel } from '../lib/schedule.js';
@@ -85,6 +88,12 @@ export function Today() {
     return out.sort((a, b) => (a.kind === 'late' ? 0 : 1) - (b.kind === 'late' ? 0 : 1) || b.at - a.at || rank[a.kind] - rank[b.kind]);
   }, [issues, plan, schedule, sessions, isToday, k, now, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingNow = plan.rows.filter((r) => r.status === 'late').length;
+  // The lab map (LabMap.jsx): only while location at clock-in is on, and only for labs
+  // with a clock-in area set. It shows labs, never operators' positions.
+  const [tab, setTab] = useState('overview');
+  const showMap = GEO_ON() && MAP_LABS().length > 0;
+  const view = showMap && tab === 'map' ? 'map' : 'overview';
+  const tabs = showMap ? <Segmented label="Today view" value={view} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: <LayoutList size={15} /> }, { value: 'map', label: 'Map', icon: <MapIcon size={15} /> }]} /> : null;
 
   return (
     <div className="view view-enter">
@@ -99,12 +108,17 @@ export function Today() {
               : fmtLongDay(day)}
           </p>
         </div>
-        <div className="stepper" role="group" aria-label="Day">
-          <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => setOffset((o) => o - 1)}><ChevronLeft size={18} /></button>
-          <button type="button" className="btn btn-plain btn-sm" disabled={isToday} onClick={() => setOffset(0)}>Today</button>
-          <button type="button" className="icon-btn" aria-label="Next day" disabled={isToday} onClick={() => setOffset((o) => o + 1)}><ChevronRight size={18} /></button>
+        <div className="today-head-tools">
+          {tabs}
+          <div className="stepper" role="group" aria-label="Day">
+            <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => setOffset((o) => o - 1)}><ChevronLeft size={18} /></button>
+            <button type="button" className="btn btn-plain btn-sm" disabled={isToday} onClick={() => setOffset(0)}>Today</button>
+            <button type="button" className="icon-btn" aria-label="Next day" disabled={isToday} onClick={() => setOffset((o) => o + 1)}><ChevronRight size={18} /></button>
+          </div>
         </div>
       </header>
+
+      {view === 'map' ? <LabMapView plan={plan} /> : <>
 
       {needFill.length > 0 && (
         <Group title="Needs a replacement" className="group-urgent" tour="today-backfill">
@@ -176,6 +190,7 @@ export function Today() {
         backfill={fill?.name}
         initial={fill && { date: fill.date, location: locOf(fill), station: fill.station, start: backfillStart(fill, now), end: fill.end, note: `Replacing ${fill.name}`, replaces: fill.id }}
       />
+      </>}
     </div>
   );
 }
