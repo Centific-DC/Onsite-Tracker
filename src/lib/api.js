@@ -7,7 +7,7 @@ import { openSpots, samePair, shiftTimes } from './schedule.js';
 import { writeFlowName, writeUrlFor } from './routes.js';
 import { mustEmail, normCorrection, normStrike, reasonsFor, standing } from './strikes.js';
 import { normSwap, planSwap, swapCheck, TOO_LATE_TEXT } from './swaps.js';
-import { latestAck, normGeoAck } from './geoNotice.js';
+import { normGeoAck } from './geoNotice.js';
 import { GEO_RESULTS } from './geofence.js';
 import { GEO_DEMO } from './geoDemo.js';
 import { SHEET_SOURCE, cleanSheetUrl, normScheduleSync, planSheetSync, sheetKey, syncIncludesToday, syncSummary } from './sheetSync.js';
@@ -179,6 +179,9 @@ export const normOperator = (o) => ({
   training: String(o.training ?? o.TrainingStatus ?? ''),
   // Set by an admin: 'experienced' or 'new'. Empty means decided by completed sessions.
   experience: ['experienced', 'new'].includes(String(o.experience ?? o.Experience ?? '').toLowerCase()) ? String(o.experience ?? o.Experience).toLowerCase() : '',
+  // Set by a scheduler or admin on Roster (David, 2026-12-08): this operator clocks in
+  // on the lab laptop only, never their phone. The flows refuse a phone clock-in too.
+  laptopOnly: [true, 'true', 'Yes', 'yes', 1].includes(o.laptopOnly ?? o.LaptopOnly),
   active: o.active ?? o.Active ?? true,
 });
 
@@ -406,10 +409,9 @@ export const demo = {
     const shift = b.shiftId ? d.schedule.find((r) => r.id === b.shiftId) : null;
     // Same checks the Write flow makes, so demo behaves like live.
     if (b.type === 'in') {
-      // Location at clock-in on, and they said no: the lab laptop, not the phone.
-      const ack = d.geoClockIn ? latestAck(d.geoAcks, b.email) : null;
-      if (b.device === 'phone' && (ack?.choice === 'declined' || b.geo === 'not_shared') && d.geoClockIn) { const e = new Error('You chose to clock in on the lab laptop. Use the laptop, or turn location on in Lotus.'); e.code = 'laptop'; throw e; }
       const me = d.operators.find((o) => o.email === b.email);
+      // Lab laptop only (set on Roster): never a phone clock-in.
+      if (b.device === 'phone' && me?.laptopOnly) { const e = new Error('Your manager has set you to clock in on the lab laptop.'); e.code = 'laptop'; throw e; }
       const at = shift ? locOf(shift) : b.location;
       if (me?.location && at && at !== me.location) { const e = new Error(`You can only clock in at ${locationName(me.location)}.`); e.code = 'lab'; throw e; }
       const open = [...d.punches].reverse().find((p) => p.email === b.email);
@@ -712,6 +714,8 @@ function seed() {
     completedSessions: done, completedAsOf: today, training: done >= 2 ? 'Trained' : 'In training', active: true,
     // An admin's mark: Lena has sessions on record but isn't ready to lead a pair yet.
     experience: name === 'Lena Ross' ? 'new' : '',
+    // Demo: Reese is set to the lab laptop only (Roster).
+    laptopOnly: name === 'Reese Park',
   }));
   const op = (n) => ops.find((o) => o.name === n);
   // Robot, template, the pair on it, and the days they work. Redmond runs every day:
@@ -891,7 +895,7 @@ function seed() {
 // - Taylor once tapped Clock in from the car park ("Not at the lab"); Priya's phone
 //   once couldn't say ("Location unavailable").
 // - Lena chose another way on the notice: "Location not shared".
-// - Sam accepted v1 only, so he is asked again on his next clock-in (the export shows it).
+// - Sam accepted v1 only, so Sam is asked again at the next sign-in (the export shows it).
 // - Casey (no-show today, so she can clock in late now) and the laptop crews (Drew,
 //   Reese, Mountain View, Sky) have never seen the notice, so any
 //   of them can be picked to show it fresh.

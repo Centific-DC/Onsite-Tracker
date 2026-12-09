@@ -180,7 +180,7 @@ export function Today() {
                 className="row-in"
                 style={{ animationDelay: `${i * 30}ms` }}
                 leading={<Avatar name={s.name} tone="on" />}
-                title={s.name}
+                title={<>{s.name}{s.geoIn === 'fail' ? <Tag tone="warn">Not at the lab</Tag> : (s.geoIn === 'unavailable' || s.geoIn === 'not_shared') && <Tag tone="warn">Clocked in · location off</Tag>}</>}
                 subtitle={`${locationName(locOf(s))} · ${robotTitle(s.station)} · since ${fmtTime(s.start)}`}
                 trailing={<span className="mono-num">{fmtHrsU(hoursBetween(s.start, now))}</span>}
               />

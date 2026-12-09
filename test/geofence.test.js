@@ -84,19 +84,25 @@ describe('what reaches Lotus', () => {
     expect(p).toMatchObject({ geo: 'fail', geoSite: 'MTV' });
     expect(JSON.stringify(demo.load().punches)).not.toMatch(/"lat"|"lon"|latitude|longitude/);
   });
-  it('someone who said no clocks in on the lab laptop, not their phone (switch on)', () => {
+  it('saying no still lets them clock in on the phone; lab laptop only is per operator (Roster)', () => {
     demo.reset();
     const d = demo.load();
-    const op = d.operators.find((o) => o.location === 'MTV');
-    setDemoActor(op.email);
+    const [a, b] = d.operators.filter((o) => o.location === 'MTV');
+    const shiftOf = (op) => d.schedule.find((x) => x.email === op.email);
+    const body = (op) => ({ type: 'in', email: op.email, name: op.name, operatorId: op.id, shiftId: shiftOf(op).id, location: 'MTV', station: shiftOf(op).station, device: 'phone' });
     demo.geoSetting(true);
+    setDemoActor(a.email);
     demo.geoAck({ version: 'v2', choice: 'declined', site: 'MTV', device: 'phone' });
-    const r = d.schedule.find((x) => x.email === op.email);
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(`${r.date}T${r.start}:00`));
-    const body = { type: 'in', email: op.email, name: op.name, operatorId: op.id, shiftId: r.id, location: 'MTV', station: r.station };
-    expect(() => demo.punch({ ...body, device: 'phone' })).toThrow(/lab laptop/);
-    expect(demo.punch({ ...body, device: 'laptop' }).type).toBe('in');
+    vi.setSystemTime(new Date(`${shiftOf(a).date}T${shiftOf(a).start}:00`));
+    expect(demo.punch({ ...body(a), geo: 'not_shared', geoSite: 'MTV' }).geo).toBe('not_shared');
+    vi.useRealTimers();
+    demo.upsertUsers([{ email: b.email, laptopOnly: true }]);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${shiftOf(b).date}T${shiftOf(b).start}:00`));
+    setDemoActor(b.email);
+    expect(() => demo.punch(body(b))).toThrow(/lab laptop/);
+    expect(demo.punch({ ...body(b), device: 'laptop' }).type).toBe('in');
     vi.useRealTimers();
     setDemoActor('');
     demo.reset();
@@ -116,8 +122,9 @@ describe('Review asks the manager, never blocks', () => {
   it('no result (feature off): no flag', () => expect(flags(data('', ''))).not.toContain('location'));
   it('not at the lab, unavailable or chose another way: a flag for the manager', () => {
     expect(flags(data('fail', 'pass'))).toContain('location');
-    expect(flags(data('pass', 'unavailable'))).toContain('location');
-    expect(flags(data('not_shared', 'not_shared'))).toContain('location');
+    expect(flags(data('pass', 'unavailable'))).toContain('location_off');
+    expect(flags(data('not_shared', 'not_shared'))).toContain('location_off');
+    expect(flags(data('not_shared', 'not_shared'))).not.toContain('location');
   });
   it('the session carries both results', () => {
     const { sessions } = buildSessions(data('fail', 'pass').punches, new Date('2026-12-09T12:00'));

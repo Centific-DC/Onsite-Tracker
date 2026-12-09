@@ -18,9 +18,9 @@ export const GEO = {
   pass: { label: 'At the lab', tone: 'on' },
   fail: { label: 'Not at the lab', tone: 'warn' },
   // The phone couldn't say (no signal, timed out, permission off in Settings).
-  unavailable: { label: 'Location unavailable', tone: 'warn' },
+  unavailable: { label: 'Location off', tone: 'warn' },
   // They chose another way on the notice, so the phone was never asked.
-  not_shared: { label: 'Location not shared', tone: 'muted' },
+  not_shared: { label: 'Location off · said no', tone: 'warn' },
 };
 export const GEO_RESULTS = Object.keys(GEO);
 export const geoConfirmed = (g) => g === 'pass';

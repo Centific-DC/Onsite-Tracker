@@ -21,7 +21,7 @@ import { DAY_STATUS } from '../views/Review.jsx';
 import { robotTitle } from '../lib/robots.js';
 import { toast } from 'sonner';
 import { MISSED, REASON, RESET_DAYS, sortRequests, standing, stepText } from '../lib/strikes.js';
-import { CorrectionSheet } from './CorrectionSheet.jsx';
+import { CorrectionSheet, SwitchRow } from './CorrectionSheet.jsx';
 
 const EXAMPLES = ['Jordan', 'OP-0004', 'no-show last week', 'robot 2 tomorrow', 'needs review', 'Mountain View next week', 'new operators', 'Nov 3'];
 const MAX = 8;
@@ -127,7 +127,7 @@ export function SearchSheet() {
 // Everything about one operator on one sheet: who they are, this week's load,
 // what's coming up and how their recent days went.
 export function OperatorSheet() {
-  const { data, session, profile, openProfile } = useStore();
+  const { data, session, profile, openProfile, updateUsers } = useStore();
   const [booking, setBooking] = useState(null);
   const [editing, setEditing] = useState(null);
   const [req, setReq] = useState(null);
@@ -176,6 +176,17 @@ export function OperatorSheet() {
             subtitle={experience(o, sessions).level === 'new' ? 'Pair with an experienced operator' : 'Can pair with a new operator'}
             trailing={canBook ? <ExperienceSelect op={o} sessions={sessions} /> : <Tag tone={experience(o, sessions).level === 'new' ? 'warn' : 'on'}>{experience(o, sessions).level === 'new' ? 'New' : 'Experienced'}{experience(o, sessions).marked ? '' : ' · auto'}</Tag>}
           />
+          {canBook && (
+            <SwitchRow
+              title="Lab laptop only"
+              subtitle={o.laptopOnly ? 'Can’t clock in on their phone; sees a message to use the lab laptop' : 'Can clock in on their phone or the lab laptop'}
+              on={!!o.laptopOnly}
+              onChange={(on) => {
+                updateUsers([{ email: o.email, laptopOnly: on }], `${o.name}: lab laptop only`);
+                toast(on ? `${o.name} clocks in on the lab laptop only` : `${o.name} can clock in on their phone again`);
+              }}
+            />
+          )}
           {canBook && <Row title="Edit details" subtitle="Name, home lab, cohort, training, active" onClick={() => setEditing(o)} />}
           {(load?.over || next?.over) && <Row title={<Tag tone="bad">Over {CFG.weeklyHourCap} hrs</Tag>} subtitle={load?.over ? 'This week' : 'Next week'} />}
           {long.length > 0 && <Row title={<Tag tone="bad">{DAILY_LABEL(long[0].limit)}</Tag>} subtitle={long.map((x) => `${fmtDay(parseDay(x.date))} ${fmtHrsU(x.hours)}`).join(' · ')} />}

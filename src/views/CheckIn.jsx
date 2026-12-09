@@ -172,9 +172,10 @@ function Person({ person, onDone, laptop }) {
   // Location notice (Legal, 2026-12-03), only while an admin has location at clock-in
   // switched on (Settings) and only on the operator's own phone. Asked once, as soon as
   // they open Lotus after it's switched on (David, 2026-12-08), and again when the
-  // notice version changes. Someone who says no is asked again at their next sign-in,
-  // and meanwhile clocks in on the lab laptop, not their phone. Asking never reads the
-  // phone's location: that happens only at the Clock in or Clock out tap (Legal).
+  // notice version changes. Someone who says no can still clock in on their phone: their
+  // clock-ins show "Clocked in · location off" to admins, who follow up offline, and
+  // they're asked again at their next sign-in. Asking never reads the phone's location:
+  // that happens only at the Clock in or Clock out tap (Legal).
   const geoNeed = GEO_ON() && !laptop ? ackNeeded(data.geoAcks, person.email) : '';
   const geoOk = useRef(false);
   const geoChoice = useRef('');
@@ -199,7 +200,10 @@ function Person({ person, onDone, laptop }) {
     try { sessionStorage.setItem(GEO_ASKED_KEY, signInKey); } catch { /* storage off */ }
     setGeoPending({ run: null });
   }, [geoNeed, signInKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const geoGate = (run) => (geoNeed && !geoOk.current ? setGeoPending({ run }) : run());
+  const geoGate = (run) => {
+    if (laptopOnly) { toast('Clock in on the lab laptop', { description: 'Your manager has set you to clock in on the lab laptop, not your phone.' }); return; }
+    return geoNeed && !geoOk.current ? setGeoPending({ run }) : run();
+  };
   const answerGeo = async (choice) => {
     const run = geoPending?.run;
     try {
@@ -210,12 +214,12 @@ function Person({ person, onDone, laptop }) {
     }
     geoChoice.current = choice;
     setGeoPending(null);
+    geoOk.current = true;
     if (choice === 'declined') {
-      // No phone clock-in without location (David, 2026-12-08): the lab laptop instead.
-      toast('Clock in on the lab laptop', { description: 'You’ll be asked again next time you sign in. You can turn location on any time from this page.', duration: 8000 });
+      toast('Location stays off', { description: 'You can still clock in. Your manager sees “location off” next to it. You’ll be asked again next time you sign in.', duration: 8000 });
+      run?.();
       return;
     }
-    geoOk.current = true;
     if (!run) toast.success('Thanks, you’re set', { description: 'Your phone will ask to share location the first time you tap Clock in. Tap Allow.' });
     run?.();
   };
@@ -230,7 +234,8 @@ function Person({ person, onDone, laptop }) {
     navigator.permissions?.query({ name: 'geolocation' }).then((x) => { st = x; upd(); x.onchange = upd; }).catch(() => {});
     return () => { alive = false; if (st) st.onchange = null; };
   }, [geoNeed, laptop, data.geoClockIn]); // eslint-disable-line react-hooks/exhaustive-deps
-  const geoDeclined = geoNeed === 'declined' && !geoOk.current;
+  // Lab laptop only (set by a manager on Roster): no clock-in on the phone at all.
+  const laptopOnly = !laptop && !!(data.operators || []).find((o) => o.email === person.email)?.laptopOnly;
 
   const shift = open ? (data.schedule || []).find((r) => r.id === open.shiftId) : null;
   // A provisional clock-in has no shift, but it has the lab shift it falls in, so the
@@ -266,7 +271,7 @@ function Person({ person, onDone, laptop }) {
   // The punch shows at once and the flow records it in the background with the
   // server's time. If the flow turns it down, the screen goes back and says why.
   function doPunch(type, extra = {}, savedNote = '') {
-    if (type === 'in' && geoNeed && !geoOk.current) return geoGate(() => doPunch(type, extra, savedNote));
+    if (type === 'in' && (laptopOnly || (geoNeed && !geoOk.current))) return geoGate(() => doPunch(type, extra, savedNote));
     setErr('');
     const who = person.name;
     const tried = triedNote(missed, type, fmtTime);
@@ -528,12 +533,7 @@ function Person({ person, onDone, laptop }) {
           </BigButton>
         )}
         {note && <p className={clsx('op-hint', next && w.state !== 'early' && 'is-warn')} role="status">{note}</p>}
-        {geoDeclined && (
-          <p className="op-hint is-warn" role="status">
-            You chose to clock in on the lab laptop.{' '}
-            <button type="button" className="link" onClick={() => setGeoPending({ run: null })}>Use my phone instead</button>
-          </p>
-        )}
+        {laptopOnly && <p className="op-hint is-warn" role="status">Your manager has set you to clock in on the lab laptop, not your phone.</p>}
         {geoBlocked && (
           <p className="op-hint is-warn geo-blocked" role="status">
             Location is turned off for Lotus on this phone, so your manager will have to confirm each clock-in. To turn it on:
@@ -619,11 +619,11 @@ function GeoNoticeSheet({ open, mode, onOpenChange, onAnswer }) {
       open={open}
       onOpenChange={onOpenChange}
       title="Location at clock-in"
-      description={mode === 'update' ? 'We updated this notice. Please read it once more before you clock in.' : mode === 'declined' ? 'Last time you chose the lab laptop. To clock in on your phone instead, Lotus needs your location at clock-in. Here’s what that means.' : 'Lotus now uses your phone’s location to confirm you’re at the lab when you clock in. Here’s exactly what that means.'}
+      description={mode === 'update' ? 'We updated this notice. Please read it once more before you clock in.' : mode === 'declined' ? 'Last time you kept location off, so your manager sees “location off” next to your clock-ins. Here’s what sharing it means.' : 'Lotus now uses your phone’s location to confirm you’re at the lab when you clock in. Here’s exactly what that means.'}
       footer={(
         <div className="geo-notice-actions">
           <button type="button" className="btn btn-primary btn-block" disabled={!!busy} onClick={() => answer('accepted')}>{busy === 'accepted' ? 'Saving…' : 'I understand'}</button>
-          <button type="button" className="op-link" disabled={!!busy} onClick={() => answer('declined')}>{busy === 'declined' ? 'Saving…' : 'No thanks, I’ll use the lab laptop'}</button>
+          <button type="button" className="op-link" disabled={!!busy} onClick={() => answer('declined')}>{busy === 'declined' ? 'Saving…' : 'Not now, keep location off'}</button>
         </div>
       )}
     >

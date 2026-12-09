@@ -32,7 +32,10 @@ export const FLAG = {
   // Location at clock-in or out wasn't confirmed (geofence.js, off until geoClockIn is
   // on): not at the lab, the phone couldn't say, or they chose another way. Never
   // blocks; the manager confirms they were there, which is the other way to clock in.
-  location: { label: 'Location not confirmed', tone: 'warn', time: false },
+  location: { label: 'Not at the lab', tone: 'warn', time: false },
+  // Clocked in on their phone with location off: blocked in the phone's settings, no
+  // signal, or they said no on the notice (David, 2026-12-08). Admins follow up offline.
+  location_off: { label: 'Clocked in · location off', tone: 'warn', time: false },
 };
 
 const MIN = 1 / 60;
@@ -109,10 +112,14 @@ export function reviewDays(data, from, to, now = new Date(), { trackFrom = track
     };
 
     // Location at clock-in or out: anything but `pass` asks the manager to confirm.
-    const geoWord = { fail: 'not at the lab', unavailable: 'the phone couldn’t say where', not_shared: 'chose another way' };
+    const geoWord = { fail: 'not at the lab', unavailable: 'location off on the phone', not_shared: 'said no to location' };
     for (const s of d.sessions) {
-      const bits = [needsGeoReview(s.geoIn) && `clock-in ${hm(s.start)}: ${geoWord[s.geoIn]}`, !s.live && needsGeoReview(s.geoOut) && `clock-out ${hm(s.end)}: ${geoWord[s.geoOut]}`].filter(Boolean);
-      if (bits.length) flag('location', `Confirm they were at the lab · ${bits.join(' · ')}`, { ref: +s.start });
+      const taps = [['clock-in', s.start, s.geoIn], ...(s.live ? [] : [['clock-out', s.end, s.geoOut]])].filter(([, , g]) => needsGeoReview(g));
+      const away = taps.filter(([, , g]) => g === 'fail');
+      const off = taps.filter(([, , g]) => g !== 'fail');
+      const say = (xs) => xs.map(([w, t, g]) => `${w} ${hm(t)}: ${geoWord[g]}`).join(' · ');
+      if (away.length) flag('location', `Confirm they were at the lab · ${say(away)}`, { ref: +s.start });
+      if (off.length) flag('location_off', `Check with them offline · ${say(off)}`, { ref: +s.start + 1 });
     }
 
     let inShift = 0;
