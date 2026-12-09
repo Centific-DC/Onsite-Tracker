@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bot, CalendarX, ChevronLeft, ChevronRight, ClockAlert, LogOut, TriangleAlert, UserX } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { CFG, LOCATIONS, locOf, locationName } from '../lib/config.js';
 import { buildSessions, union } from '../lib/hours.js';
 import { addDays, dayKey, fmtDay, fmtLongDay, fmtTime, hoursBetween, fmtHrsU, mondayOf } from '../lib/time.js';
-import { go, useNow } from '../lib/hooks.js';
+import { go, useHashQuery, useNow } from '../lib/hooks.js';
 import { Avatar, Group, Num, Row, Segmented, Tag } from '../components/ui.jsx';
 import { LayoutList, Map as MapIcon } from 'lucide-react';
 import { GEO_ON } from '../lib/geoNotice.js';
@@ -90,10 +90,15 @@ export function Today() {
   const missingNow = plan.rows.filter((r) => r.status === 'late').length;
   // The lab map (LabMap.jsx): only while location at clock-in is on, and only for labs
   // with a clock-in area set. It shows labs, never operators' positions.
-  const [tab, setTab] = useState('overview');
+  // "Show on map" from an operator card or Review opens #/admin/today?map=RED&who=email.
+  const hq = new URLSearchParams(useHashQuery());
+  const mapLab = hq.get('map') || '';
+  const mapWho = hq.get('who') || '';
+  const [tab, setTab] = useState(mapLab ? 'map' : 'timeline');
+  useEffect(() => { if (mapLab) { setTab('map'); setOffset(0); } }, [mapLab, mapWho]);
   const showMap = GEO_ON() && MAP_LABS().length > 0;
-  const view = showMap && tab === 'map' ? 'map' : 'overview';
-  const tabs = showMap ? <Segmented label="Today view" value={view} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: <LayoutList size={15} /> }, { value: 'map', label: 'Map', icon: <MapIcon size={15} /> }]} /> : null;
+  const view = showMap && tab === 'map' ? 'map' : 'timeline';
+  const tabs = showMap ? <Segmented label="Today view" value={view} onChange={setTab} options={[{ value: 'timeline', label: 'Timeline', icon: <LayoutList size={15} /> }, { value: 'map', label: 'Map', icon: <MapIcon size={15} /> }]} /> : null;
 
   return (
     <div className="view view-enter">
@@ -118,7 +123,7 @@ export function Today() {
         </div>
       </header>
 
-      {view === 'map' ? <LabMapView plan={plan} /> : <>
+      {view === 'map' ? <LabMapView plan={plan} lab={mapLab} focus={mapWho} /> : <>
 
       {needFill.length > 0 && (
         <Group title="Needs a replacement" className="group-urgent" tour="today-backfill">

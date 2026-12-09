@@ -6,13 +6,17 @@
 // Tiles: OpenStreetMap's public tiles by default, with the attribution their policy
 // asks for. Swap in another source with `mapTiles` / `mapAttribution` in
 // public/config.js, with no rebuild.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Laptop, MapPin } from 'lucide-react';
 import { CFG, LOCATIONS } from '../lib/config.js';
 import { fenceOf, GEO } from '../lib/geofence.js';
-import { fmtTime } from '../lib/time.js';
+import { dayKey, fmtTime } from '../lib/time.js';
+import { buildSessions } from '../lib/hours.js';
+import { shiftTimes } from '../lib/schedule.js';
+import { go } from '../lib/hooks.js';
+import { GEO_ON } from '../lib/geoNotice.js';
 import { prefersReduced } from '../lib/hooks.js';
 import { robotLabel } from '../lib/schedule.js';
 import { Avatar, Group, Row, Segmented, Tag } from '../components/ui.jsx';
@@ -22,6 +26,23 @@ const TILES = CFG.mapTiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = CFG.mapAttribution || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export const MAP_LABS = () => LOCATIONS.filter((l) => fenceOf(l.id));
+
+// Where "Show on map" (operator card, Review) can take staff: an operator on site now,
+// or booked later today ("in the pipeline"), at a lab with a clock-in area. Null otherwise.
+export function mapTarget(data, email, now = new Date()) {
+  if (!GEO_ON() || !data || !email) return null;
+  const live = buildSessions((data.punches || []).filter((p) => p.email === email), now).sessions.find((x) => x.live);
+  if (live && fenceOf(live.location)) return { lab: live.location, email, label: `On site now · since ${fmtTime(live.start)}` };
+  const k = dayKey(now);
+  const next = (data.schedule || [])
+    .filter((r) => r.email === email && r.date === k && fenceOf(r.location))
+    .map((r) => ({ r, ...shiftTimes(r) }))
+    .filter((x) => x.end > now)
+    .sort((a, b) => a.start - b.start)[0];
+  if (!next) return null;
+  return { lab: next.r.location, email, label: next.start > now ? `Shift today at ${fmtTime(next.start)}` : `Shift now, ${fmtTime(next.start)}–${fmtTime(next.end)}` };
+}
+export const openMap = (t) => go(`admin/today?map=${t.lab}&who=${encodeURIComponent(t.email)}`);
 
 function LeafletMap({ lab }) {
   const box = useRef(null);
@@ -78,9 +99,16 @@ const STATUS = {
   untracked: { label: 'Not tracked', tone: 'muted' },
 };
 
-export function LabMapView({ plan }) {
+export function LabMapView({ plan, lab: wantLab, focus }) {
   const labs = MAP_LABS();
-  const [labId, setLabId] = useState(labs[0]?.id || '');
+  const [labId, setLabId] = useState(wantLab || labs[0]?.id || '');
+  useEffect(() => { if (wantLab) setLabId(wantLab); }, [wantLab]);
+  // Arriving from "Show on map": bring that operator's row into view and mark it.
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const el = document.querySelector('.lab-map-view .row-focus');
+    el?.scrollIntoView({ block: 'center', behavior: prefersReduced() ? 'auto' : 'smooth' });
+  }, [focus, labId]);
   const lab = labs.find((l) => l.id === labId) || labs[0];
   const rows = useMemo(() => plan.rows.filter((r) => r.location === lab?.id), [plan, lab]);
   if (!lab) return <p className="lede">No lab has a clock-in area set yet (`geofence` in config.js).</p>;
@@ -110,6 +138,7 @@ export function LabMapView({ plan }) {
             return (
               <Row
                 key={r.id}
+                className={r.email === focus ? 'row-focus' : undefined}
                 leading={<Avatar name={r.name} />}
                 title={<>{r.name}<Tag tone={st.tone}>{st.label}</Tag></>}
                 subtitle={`${robotLabel(r)} · ${times}`}

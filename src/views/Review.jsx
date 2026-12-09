@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, LogIn, LogOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogIn, LogOut, MapPin } from 'lucide-react';
+import { mapTarget, openMap } from './LabMap.jsx';
 import { toast } from 'sonner';
 import { useStore } from '../lib/store.js';
 import { buildSessions } from '../lib/hours.js';
 import { FLAG, dayInLab, reviewDays, shiftGroups } from '../lib/review.js';
-import { LOCATIONS } from '../lib/config.js';
+import { LOCATIONS, locationName } from '../lib/config.js';
 import { addDays, dayKey, fmtDay, fmtLongDay, fmtTime, mondayOf, parseDay, weekLabel, fmtHrsU } from '../lib/time.js';
 import { useHashQuery, useNow } from '../lib/hooks.js';
 import { Avatar, Group, Row, Segmented, Sheet, Tag } from '../components/ui.jsx';
@@ -173,6 +174,8 @@ function DaySheet({ day, pending, onClose, onRequest }) {
   const sessions = useMemo(() => (day ? buildSessions(data.punches.filter((p) => p.email === day.email)).sessions.filter((s) => s.day === day.day) : []), [data.punches, day]);
   const history = day ? (data.approvals || []).filter((a) => a.email === day.email && a.date === day.day).sort((a, b) => String(b.at).localeCompare(String(a.at))) : [];
   if (!day) return <Sheet open={false} onOpenChange={onClose} title="" />;
+  // Today's day only: jump to the lab map if they're on site or still due today.
+  const onMap = day.day === dayKey(new Date()) ? mapTarget(data, day.email) : null;
   const asks = day.requests || [];
   const blocked = day.openFlags > 0 || asks.length > 0;
   const h = admin ? Number(hours) : day.computed;
@@ -210,6 +213,7 @@ function DaySheet({ day, pending, onClose, onRequest }) {
       )}
     >
       <Group>
+        {onMap && <Row leading={<span className="row-icon"><MapPin size={16} /></span>} title="Show on map" subtitle={`${onMap.label} · ${locationName(onMap.lab)}`} onClick={() => { onClose(); openMap(onMap); }} />}
         <Row title="Scheduled" subtitle={day.shifts.map((r) => `${fmtTime(r.start)}–${fmtTime(r.end)} · ${robotLabel(r)}`).join(', ') || 'No shift'} trailing={<span className="mono-num">{fmtHrsU(day.scheduled)}</span>} />
         <Row title="Recorded" subtitle="Clock-in to clock-out, as tapped" trailing={<span className="mono-num">{fmtHrsU(day.recorded)}</span>} />
         <Row title="Suggested" subtitle="Inside the shift, plus extra time you counted" trailing={<span className="mono-num">{fmtHrsU(day.computed)}</span>} />

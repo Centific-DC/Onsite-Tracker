@@ -962,3 +962,5 @@ p.err { text-align: center; margin: 0 0 12px; }
   :root:not([data-theme="light"]) .lab-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
 }
 :root[data-theme="dark"] .lab-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+/* The operator "Show on map" came for. */
+.lab-map-view .row-focus { background: var(--blue-soft); box-shadow: inset 3px 0 0 var(--blue); }

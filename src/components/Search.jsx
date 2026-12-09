@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { CalendarDays, ClipboardCheck, Search as SearchIcon } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, MapPin, Search as SearchIcon } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { CFG, locationName } from '../lib/config.js';
 import { hasRole } from '../lib/auth.js';
@@ -16,6 +16,7 @@ const span = (r) => { const t = shiftTimes(r); return `${fmtTime(t.start)}–${f
 import { Avatar, Group, Row, Sheet, Tag } from './ui.jsx';
 import { ShiftSheet } from './ShiftSheet.jsx';
 import { EditOperatorSheet } from './EditOperator.jsx';
+import { mapTarget, openMap } from '../views/LabMap.jsx';
 import { DAY_STATUS } from '../views/Review.jsx';
 import { robotTitle } from '../lib/robots.js';
 import { toast } from 'sonner';
@@ -148,6 +149,7 @@ export function OperatorSheet() {
   const upcoming = (data.schedule || []).filter((r) => r.email === o.email && r.date >= dayKey(today)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).slice(0, 6);
   const open = days.reduce((a, d) => a + d.openFlags, 0);
   const leave = (fn) => { openProfile(null); fn(); };
+  const onMap = mapTarget(data, o.email, now);
 
   return (
     <>
@@ -166,6 +168,7 @@ export function OperatorSheet() {
         </div>
         <Group>
           <Row title="Home lab" trailing={locationName(o.location) || 'None'} />
+          {onMap && <Row leading={<span className="row-icon"><MapPin size={16} /></span>} title="Show on map" subtitle={`${onMap.label} · ${locationName(onMap.lab)}`} onClick={() => leave(() => openMap(onMap))} />}
           {o.cohort && <Row title="Cohort" trailing={o.cohort} />}
           {o.training && <Row title="Training" trailing={o.training} />}
           <Row
