@@ -7,7 +7,7 @@ import { openSpots, samePair, shiftTimes } from './schedule.js';
 import { writeFlowName, writeUrlFor } from './routes.js';
 import { mustEmail, normCorrection, normStrike, reasonsFor, standing } from './strikes.js';
 import { normSwap, planSwap, swapCheck, TOO_LATE_TEXT } from './swaps.js';
-import { normGeoAck } from './geoNotice.js';
+import { latestAck, normGeoAck } from './geoNotice.js';
 import { GEO_RESULTS } from './geofence.js';
 import { GEO_DEMO } from './geoDemo.js';
 import { SHEET_SOURCE, cleanSheetUrl, normScheduleSync, planSheetSync, sheetKey, syncIncludesToday, syncSummary } from './sheetSync.js';
@@ -209,6 +209,9 @@ const normAll = (d) => ({
   notices: (d.notices || []).map(normNotice).filter((n) => n.email && n.weekStart),
   templates: (d.templates || []).filter((t) => t && t.id),
   emailTestMode: d.emailTestMode !== false,
+  // Location at clock-in, the admin switch (Lotus_Settings.GeoClockIn). Off unless the
+  // flow says it's on.
+  geoClockIn: d.geoClockIn === true,
   // Robot names saved in Settings, { "Robot 3": "franka-thor-02" } (robots.js).
   robotNames: d.robotNames && typeof d.robotNames === 'object' ? d.robotNames : {},
   // Staff only: the last Master List sync (sheetSync.js), or null if it never ran.
@@ -253,6 +256,12 @@ export const api = {
     if (DEMO) return demo.punch(body);
     const out = await paPost(WRITE_URL, { action: 'punch', ...punchBody(body), deviceTs: new Date().toISOString(), ...(token ? { token } : {}) }, { keepalive: true });
     return normPunch(out.punch);
+  },
+  // Admins only: turn location at clock-in on or off for everyone.
+  async geoSetting(on) {
+    if (DEMO) return demo.geoSetting(on);
+    const out = await paPost(WRITE_URL, { action: 'geo_setting', on: !!on });
+    return out.geoClockIn === true;
   },
   // Admins only: the whole map of robot names, { "Robot 3": "franka-thor-02" }.
   async robotNames(names) {
@@ -397,6 +406,9 @@ export const demo = {
     const shift = b.shiftId ? d.schedule.find((r) => r.id === b.shiftId) : null;
     // Same checks the Write flow makes, so demo behaves like live.
     if (b.type === 'in') {
+      // Location at clock-in on, and they said no: the lab laptop, not the phone.
+      const ack = d.geoClockIn ? latestAck(d.geoAcks, b.email) : null;
+      if (b.device === 'phone' && (ack?.choice === 'declined' || b.geo === 'not_shared') && d.geoClockIn) { const e = new Error('You chose to clock in on the lab laptop. Use the laptop, or turn location on in Lotus.'); e.code = 'laptop'; throw e; }
       const me = d.operators.find((o) => o.email === b.email);
       const at = shift ? locOf(shift) : b.location;
       if (me?.location && at && at !== me.location) { const e = new Error(`You can only clock in at ${locationName(me.location)}.`); e.code = 'lab'; throw e; }
@@ -425,6 +437,13 @@ export const demo = {
     d.punches.push(p);
     this.save(d, 'punch', p.id, null, p);
     return p;
+  },
+  geoSetting(on) {
+    const d = this.load();
+    const before = d.geoClockIn === true;
+    d.geoClockIn = !!on;
+    this.save(d, 'geo_setting', 'GeoClockIn', before, d.geoClockIn);
+    return d.geoClockIn;
   },
   robotNames(names) {
     const d = this.load();
@@ -862,7 +881,8 @@ function seed() {
   const swapOf = schedule.find((r) => r.location === R.id && shiftTimes(r).start - now > 3 * 864e5);
   const swaps = swapOf ? [{ id: `W-demo${seq++}`, shiftId: swapOf.id, date: swapOf.date, start: swapOf.start, end: swapOf.end, location: swapOf.location, email: swapOf.email, name: swapOf.name, operatorId: swapOf.operatorId, taker: 'Sky Patel', message: 'Demo: family event that day, Sky agreed to take it.', status: 'open', requestedAt: new Date(+now - 2 * 36e5).toISOString(), hoursBefore: Math.round((shiftTimes(swapOf).start - now) / 36e5) }] : [];
   const geoAcks = GEO_DEMO() ? geoDemoSeed(punches, ops, start) : [];
-  return { operators: ops, punches, client: [{ week: dayKey(start), hours: 61.5 }], schedule, resolutions: [], approvals, audit: [], notices, templates: [], corrections, strikes, demoSheet, sheetSkips: [], scheduleSync: null, swaps, geoAcks };
+  // The localhost location demo starts with the switch on; Settings turns it off.
+  return { operators: ops, punches, client: [{ week: dayKey(start), hours: 61.5 }], schedule, resolutions: [], approvals, audit: [], notices, templates: [], corrections, strikes, demoSheet, sheetSkips: [], scheduleSync: null, swaps, geoAcks, geoClockIn: GEO_DEMO() };
 }
 
 // Localhost location demo (geoDemo.js): sample results so Review, Records and the

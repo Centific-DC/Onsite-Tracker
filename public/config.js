@@ -50,9 +50,9 @@ window.ONSITE_CONFIG = {
       graceMinutes: 10,
       // The lab's time zone (IANA), for local times in the location notice log.
       timeZone: 'America/Los_Angeles',
-      // Location at clock-in (only while geoClockIn is on): the lab's own position and
+      // Location at clock-in (only while location at clock-in is on): the lab's own position and
       // how close counts as "at the lab". APPROXIMATE (17275 NE 67th Ct): confirm on site
-      // before turning geoClockIn on. Operators' positions are never stored or sent.
+      // before turning location at clock-in on. Operators' positions are never stored or sent.
       geofence: { lat: 47.6641, lon: -122.1052, radiusM: 150 },
     },
     {
@@ -70,7 +70,7 @@ window.ONSITE_CONFIG = {
       days: [0, 1, 2, 3, 4, 5, 6],
       graceMinutes: 10,
       timeZone: 'America/Los_Angeles',
-      // APPROXIMATE (1667 Plymouth St): confirm on site before turning geoClockIn on.
+      // APPROXIMATE (1667 Plymouth St): confirm on site before turning location at clock-in on.
       geofence: { lat: 37.4186, lon: -122.0862, radiusM: 150 },
       // California daily overtime: booking someone for more than this many hours on one
       // day here is flagged (never blocked). Any double at this lab is over it. Labs
@@ -79,12 +79,10 @@ window.ONSITE_CONFIG = {
     },
   ],
 
-  // Location at clock-in (Legal sign-off 2026-12-03). Keep false on the live site
-  // until the agency notice period has passed. On: operators acknowledge the location
-  // notice (src/lib/geoNotice.js) before their first clock-in on a phone, and the phone
-  // is asked once at each clock-in and clock-out (src/lib/geofence.js).
-  geoClockIn: false,
-  // Today › Map (staff only, while geoClockIn is on): the map tiles behind each lab and
+  // Location at clock-in (Legal sign-off 2026-12-03) is switched on and off by an admin
+  // in Settings (saved in Lotus_Settings, GeoClockIn), not here. Keep it off on the live
+  // site until the agency notice period has passed.
+  // Today › Map (staff only, while location at clock-in is on): the map tiles behind each lab and
   // its clock-in area. Empty = OpenStreetMap's public tiles. Any {z}/{x}/{y} tile URL
   // works; give its attribution too.
   mapTiles: '',

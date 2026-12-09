@@ -23,21 +23,26 @@ the operator page picks what the "phone" answers at the next tap: **At the lab**
 
 ## Script (about 5 minutes)
 
+**The switch** (admin): Settings › Location at clock-in › **Ask for location at clock-in**.
+It starts on in this demo. Off, nobody is asked; on, every operator is asked once, on
+their phone, as soon as Lotus refreshes or they sign in. The live switch is saved in
+SharePoint (`Lotus_Settings.GeoClockIn`) and stays off until Legal's notice period ends.
+
 **Operator** (narrow the window, or use the browser's phone view):
 
 1. Sign in as `Lotus-operator` / `Testing12345` and pick **Casey Novak**. Her Redmond
    Afternoon shift (12:00 to 5:30 PM) is open and she hasn't clocked in yet. (Any
    operator with a shift now works; Casey, the Mountain View operators, Drew, Reese
    and Sky have never seen the notice.)
-2. Tap **Clock in**. The location notice opens first, once: when, why, what's kept
+2. The location notice opens as soon as her page loads (once per sign-in): when, why, what's kept
    (a yes or no, never GPS), who sees it, and the other ways to clock in.
-3. Tap **I understand**. The phone is checked once ("At the lab") and she's in.
+3. Tap **I understand**, then **Clock in**. The phone is checked once, at the tap ("At the lab"), and she's in.
 4. In the demo bar pick **Away from the lab**, then **Clock out** (give a reason; it's
    early). The toast says "Location not confirmed… your manager will confirm it". The
    time is saved either way: a location result never blocks.
-5. Optional: **Show the notice again**, then tap Clock in and choose **I'd rather clock
-   in another way**. Lotus never asks her phone again; her clock-ins show "Location not
-   shared".
+5. Optional: **Show the notice again** and choose **No thanks, I'll use the lab
+   laptop**. Her phone can't clock in now ("You chose to clock in on the lab laptop ·
+   Use my phone instead"); tapping Clock in asks once more. Signing in again asks again.
 
 **Admin** (sign out, then `Lotus-admin` / `Testing12345`):
 

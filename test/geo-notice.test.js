@@ -47,6 +47,21 @@ describe('who has to acknowledge', () => {
   it('everyone, the first time', () => expect(ackNeeded([], 'kai@example.com')).toBe('first'));
   it('again once, after v1', () => expect(ackNeeded([a('v1', '2026-12-01T10:00:00Z')], 'kai@example.com')).toBe('update'));
   it('not after v2', () => expect(ackNeeded([a('v1', '2026-12-01T10:00:00Z'), a('v2', '2026-12-04T10:00:00Z')], 'Kai@example.com')).toBe(''));
+  // David, 2026-12-08: someone who says no is asked again at their next sign-in.
+  const d = (at, choice) => normGeoAck({ id: `G-${at}`, email: 'kai@example.com', version: 'v2', choice, at });
+  it('again after a decline', () => expect(ackNeeded([d('2026-12-08T10:00:00Z', 'declined')], 'kai@example.com')).toBe('declined'));
+  it('not once they accept later', () => expect(ackNeeded([d('2026-12-08T10:00:00Z', 'declined'), d('2026-12-09T10:00:00Z', 'accepted')], 'kai@example.com')).toBe(''));
+});
+
+describe('the admin switch', () => {
+  it('reads from the loaded settings, off by default', async () => {
+    const { setGeoSource } = await import('../src/lib/geoNotice.js');
+    expect(GEO_ON()).toBe(false);
+    setGeoSource(() => true);
+    expect(GEO_ON()).toBe(true);
+    setGeoSource(() => false);
+    expect(GEO_ON()).toBe(false);
+  });
 });
 
 describe('the acknowledgment log', () => {

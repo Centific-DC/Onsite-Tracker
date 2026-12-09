@@ -5,6 +5,7 @@ import { AUTH_URL, DEMO, setDemo } from './config.js';
 import * as auth from './auth/api.js';
 import { getAuth, setAuth } from './auth/session.js';
 import { setRobotNames } from './robots.js';
+import { setGeoSource } from './geoNotice.js';
 import { KINDS, MAX_TRIES, afterFail, isTemp, overlay, ready, refused } from './outbox.js';
 import { TRIES_KEY, addTry, dropTry, failTry, reconcile } from './punchTries.js';
 
@@ -367,6 +368,15 @@ export const useStore = create((set, get) => ({
 
   // Admins: robot names (Settings → Robots). Saved once the flow confirms it, in the
   // background like other server-confirmed changes.
+  // Admins: location at clock-in on or off for everyone (Settings). Server-confirmed.
+  saveGeoSetting(on) {
+    return get().background(on ? 'Turning location on' : 'Turning location off', async () => {
+      const saved = await api.geoSetting(on);
+      get().commit((d) => (d ? { ...d, geoClockIn: saved } : d));
+      return saved;
+    });
+  },
+
   saveRobotNames(names) {
     return get().background('Robot names', async () => {
       const saved = await api.robotNames(names);
@@ -614,3 +624,6 @@ whenSignedOut(() => {
 // Screens read robot names through robots.js; keep it in step with the data.
 setRobotNames(useStore.getState().data?.robotNames);
 useStore.subscribe((s, prev) => { if (s.data?.robotNames !== prev.data?.robotNames) setRobotNames(s.data?.robotNames); });
+
+// GEO_ON() (geoNotice.js) reads the admin switch from the loaded data.
+setGeoSource(() => useStore.getState().data?.geoClockIn === true);

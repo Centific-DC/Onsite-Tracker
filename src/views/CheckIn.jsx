@@ -8,6 +8,10 @@ import { hasRole } from '../lib/auth.js';
 import { SignIn } from './SignIn.jsx';
 import { statusOf } from '../lib/hours.js';
 import { alreadyClockedIn, geoDemoReset } from '../lib/api.js';
+import { getAuth } from '../lib/auth/session.js';
+
+// Which sign-in has already been shown the location notice (once per sign-in).
+const GEO_ASKED_KEY = 'lotus-geo-asked';
 import { missedFor, triedNote } from '../lib/punchTries.js';
 import { THIRD_SHIFT_TEXT, clockWindow, myShiftsToday, nextShift, provisionalCheck, provisionalSlot } from '../lib/attendance.js';
 import { nextBackToBack, openSpots, partnersOf, robotLabel, shiftTimes } from '../lib/schedule.js';
@@ -165,9 +169,12 @@ function Person({ person, onDone, laptop }) {
   // a bare Clock in and 0 hours, so someone who stayed on knows how to add the time.
   const autoOut = !st.open && st.last?.type === 'out' && st.last.flag === 'auto' && now - Date.parse(st.last.ts) < 12 * 36e5 ? st.last : null;
   const home = (data.operators || []).find((o) => o.email === person.email)?.location || data.me?.location || '';
-  // Location notice (Legal, 2026-12-03), only while `geoClockIn` is on and only on the
-  // operator's own phone (the lab laptop is one of the other ways to clock in). Asked
-  // before the first clock-in, and once more when the notice version changes.
+  // Location notice (Legal, 2026-12-03), only while an admin has location at clock-in
+  // switched on (Settings) and only on the operator's own phone. Asked once, as soon as
+  // they open Lotus after it's switched on (David, 2026-12-08), and again when the
+  // notice version changes. Someone who says no is asked again at their next sign-in,
+  // and meanwhile clocks in on the lab laptop, not their phone. Asking never reads the
+  // phone's location: that happens only at the Clock in or Clock out tap (Legal).
   const geoNeed = GEO_ON() && !laptop ? ackNeeded(data.geoAcks, person.email) : '';
   const geoOk = useRef(false);
   const geoChoice = useRef('');
@@ -178,10 +185,20 @@ function Person({ person, onDone, laptop }) {
     const choice = geoChoice.current || latestAck(data.geoAcks, person.email)?.choice;
     return choice === 'declined' ? Promise.resolve({ geo: 'not_shared', geoSite: site || '' }) : (GEO_DEMO() ? demoCheckAtLab(site) : checkAtLab(site));
   };
-  // Asked again (a new notice version, or the localhost demo's "Show the notice again"):
-  // forget this page's earlier answer.
+  // Asked again (a new notice version, a decline, or the localhost demo's "Show the
+  // notice again"): forget this page's earlier answer.
   useEffect(() => { if (geoNeed) { geoOk.current = false; geoChoice.current = ''; } }, [geoNeed]);
   const [geoPending, setGeoPending] = useState(null); // { run }
+  // Once per sign-in: open the notice without waiting for a Clock in tap.
+  const signInKey = `${person.email}|${getAuth()?.expiresAt || ''}`;
+  useEffect(() => {
+    if (!geoNeed || geoPending) return;
+    let seen = '';
+    try { seen = sessionStorage.getItem(GEO_ASKED_KEY) || ''; } catch { /* storage off */ }
+    if (seen === signInKey) return;
+    try { sessionStorage.setItem(GEO_ASKED_KEY, signInKey); } catch { /* storage off */ }
+    setGeoPending({ run: null });
+  }, [geoNeed, signInKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const geoGate = (run) => (geoNeed && !geoOk.current ? setGeoPending({ run }) : run());
   const answerGeo = async (choice) => {
     const run = geoPending?.run;
@@ -191,12 +208,29 @@ function Person({ person, onDone, laptop }) {
       toast.error('Couldn’t save that', { description: `${e.message} Try again.` });
       return;
     }
-    geoOk.current = true;
     geoChoice.current = choice;
     setGeoPending(null);
-    if (choice === 'declined') toast('Location stays off', { description: 'You can also clock in on the lab laptop.' });
+    if (choice === 'declined') {
+      // No phone clock-in without location (David, 2026-12-08): the lab laptop instead.
+      toast('Clock in on the lab laptop', { description: 'You’ll be asked again next time you sign in. You can turn location on any time from this page.', duration: 8000 });
+      return;
+    }
+    geoOk.current = true;
+    if (!run) toast.success('Thanks, you’re set', { description: 'Your phone will ask to share location the first time you tap Clock in. Tap Allow.' });
     run?.();
   };
+  // Location blocked for this site in the phone's settings: say how to turn it on. This
+  // asks the browser for the permission's state only; it never reads a location.
+  const [geoBlocked, setGeoBlocked] = useState(false);
+  useEffect(() => {
+    if (!GEO_ON() || laptop || geoNeed) { setGeoBlocked(false); return undefined; }
+    let alive = true;
+    let st = null;
+    const upd = () => alive && setGeoBlocked(st?.state === 'denied');
+    navigator.permissions?.query({ name: 'geolocation' }).then((x) => { st = x; upd(); x.onchange = upd; }).catch(() => {});
+    return () => { alive = false; if (st) st.onchange = null; };
+  }, [geoNeed, laptop, data.geoClockIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const geoDeclined = geoNeed === 'declined' && !geoOk.current;
 
   const shift = open ? (data.schedule || []).find((r) => r.id === open.shiftId) : null;
   // A provisional clock-in has no shift, but it has the lab shift it falls in, so the
@@ -259,7 +293,7 @@ function Person({ person, onDone, laptop }) {
         toast(`${laptop ? `${firstName(who)} is` : 'You’re'} already clocked in`, { description: 'Lotus has your earlier clock-in. Clock out when you’re done.', duration: 10000 });
         return;
       }
-      const why = e.code === 'early' || e.code === 'over' ? e.message : `${e.message}. Try again, or tell your lead the time.`;
+      const why = e.code === 'early' || e.code === 'over' || e.code === 'laptop' ? e.message : `${e.message}. Try again, or tell your lead the time.`;
       setErr(`Didn't save: ${why}`);
       toast.error(e.code === 'early' ? `Too early to clock in${laptop ? `, ${firstName(who)}` : ''}` : `${laptop ? `${who}’s ` : 'Your '}${type === 'in' ? 'clock-in' : 'clock-out'} didn't save`, { description: why, duration: 15000 });
     });
@@ -494,6 +528,20 @@ function Person({ person, onDone, laptop }) {
           </BigButton>
         )}
         {note && <p className={clsx('op-hint', next && w.state !== 'early' && 'is-warn')} role="status">{note}</p>}
+        {geoDeclined && (
+          <p className="op-hint is-warn" role="status">
+            You chose to clock in on the lab laptop.{' '}
+            <button type="button" className="link" onClick={() => setGeoPending({ run: null })}>Use my phone instead</button>
+          </p>
+        )}
+        {geoBlocked && (
+          <p className="op-hint is-warn geo-blocked" role="status">
+            Location is turned off for Lotus on this phone, so your manager will have to confirm each clock-in. To turn it on:
+            <span>iPhone: Settings › Privacy &amp; Security › Location Services › Safari Websites › While Using the App.</span>
+            <span>Android: Chrome › ⋮ › Settings › Site settings › Location › allow this site.</span>
+            <span>Then refresh Lotus.</span>
+          </p>
+        )}
         {isLate && (
           <label className="op-late-why">
             <span className="op-small">Running late? Add why before you tap Clock in (optional)</span>
@@ -519,7 +567,7 @@ function Person({ person, onDone, laptop }) {
       <WeekWell hours={week.recorded} outlook={outlook} long={long} />
       <div className="op-foot">{signOutLink}</div>
       <ForgotSheet open={forgot} onOpenChange={setForgot} person={person} now={now} />
-      <GeoNoticeSheet open={!!geoPending} update={geoNeed === 'update'} onOpenChange={(v) => !v && setGeoPending(null)} onAnswer={answerGeo} />
+      <GeoNoticeSheet open={!!geoPending} mode={geoNeed} onOpenChange={(v) => !v && setGeoPending(null)} onAnswer={answerGeo} />
       <ProvisionalSheet open={askProvisional} onOpenChange={setAskProvisional} home={home} now={now} busy={busy} outlook={outlook} onConfirm={clockInProvisional} />
       <RobotSheet
         open={!!robotFor}
@@ -562,7 +610,7 @@ function GeoDemoBar({ email }) {
 // The location notice, acknowledged before the first clock-in on a phone. Wording is
 // in src/lib/geoNotice.js (v2, Legal 2026-12-03).
 const GEO_ICONS = { when: LogIn, why: Info, what: MapPin, who: Eye, other: LifeBuoy };
-function GeoNoticeSheet({ open, update, onOpenChange, onAnswer }) {
+function GeoNoticeSheet({ open, mode, onOpenChange, onAnswer }) {
   const [busy, setBusy] = useState('');
   useEffect(() => { if (open) setBusy(''); }, [open]);
   const answer = async (choice) => { setBusy(choice); try { await onAnswer(choice); } finally { setBusy(''); } };
@@ -571,11 +619,11 @@ function GeoNoticeSheet({ open, update, onOpenChange, onAnswer }) {
       open={open}
       onOpenChange={onOpenChange}
       title="Location at clock-in"
-      description={update ? 'We updated this notice. Please read it once more before you clock in.' : 'Lotus uses your phone’s location to confirm you’re at the lab when you clock in. Here’s exactly what that means.'}
+      description={mode === 'update' ? 'We updated this notice. Please read it once more before you clock in.' : mode === 'declined' ? 'Last time you chose the lab laptop. To clock in on your phone instead, Lotus needs your location at clock-in. Here’s what that means.' : 'Lotus now uses your phone’s location to confirm you’re at the lab when you clock in. Here’s exactly what that means.'}
       footer={(
         <div className="geo-notice-actions">
           <button type="button" className="btn btn-primary btn-block" disabled={!!busy} onClick={() => answer('accepted')}>{busy === 'accepted' ? 'Saving…' : 'I understand'}</button>
-          <button type="button" className="op-link" disabled={!!busy} onClick={() => answer('declined')}>{busy === 'declined' ? 'Saving…' : 'I’d rather clock in another way'}</button>
+          <button type="button" className="op-link" disabled={!!busy} onClick={() => answer('declined')}>{busy === 'declined' ? 'Saving…' : 'No thanks, I’ll use the lab laptop'}</button>
         </div>
       )}
     >

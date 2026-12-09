@@ -26,6 +26,7 @@ import { OperatorSheet, SearchSheet } from './components/Search.jsx';
 import centificMark from './assets/centific-mark.png';
 import { Tour } from './tour/Tour.jsx';
 import { UpdateNotice, hardRefresh, useUpdate } from './components/UpdateNotice.jsx';
+import { SwitchRow } from './components/CorrectionSheet.jsx';
 import { RobotNamesSheet } from './components/RobotNames.jsx';
 import { VERSION } from './version.js';
 import { useTour } from './tour/tourStore.js';
@@ -361,7 +362,9 @@ function NoAccess() {
 }
 
 function SettingsSheet({ open, onOpenChange, admin, onTour }) {
-  const { theme, setTheme, device, setDevice, session, signOut, resetDemo, switchDemo } = useStore();
+  const { theme, setTheme, device, setDevice, session, signOut, resetDemo, switchDemo, saveGeoSetting } = useStore();
+  const geoOn = useStore((s) => s.data?.geoClockIn === true);
+  const [geoSaving, setGeoSaving] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [robots, setRobots] = useState(false);
   const latest = useUpdate((s) => s.latest);
@@ -406,10 +409,25 @@ function SettingsSheet({ open, onOpenChange, admin, onTour }) {
         </Group>
       )}
       {hasRole(session, 'admin') && (
+        <>
+        <Group title="Location at clock-in" footer={geoOn ? 'On for everyone. Each operator reads the location notice once on their phone; anyone who says no clocks in on the lab laptop. Lotus keeps only “at the lab” or not, never where they were.' : 'Off. Turning it on asks every operator once, on their phone, to read the location notice. Keep it off until Legal’s agency notice period has passed.'}>
+          <SwitchRow title="Ask for location at clock-in" subtitle={geoSaving ? 'Saving…' : geoOn ? 'On for all operators' : 'Off'} on={geoOn} disabled={geoSaving} onChange={async (on) => {
+            setGeoSaving(true);
+            try {
+              await saveGeoSetting(on);
+              toast.success(on ? 'Location at clock-in is on' : 'Location at clock-in is off', { description: on ? 'Operators see the notice next time Lotus refreshes or they sign in.' : 'Nobody is asked for location now.' });
+            } catch (e) {
+              toast.error('Couldn’t change it', { description: e.message });
+            } finally {
+              setGeoSaving(false);
+            }
+          }} />
+        </Group>
         <Group title="Admin" footer="Add people, set their roles, and reset passwords. Name each robot.">
           <Row leading={<KeyRound size={18} aria-hidden="true" />} title="Users and sign-ins" trailing={<ChevronRight size={18} aria-hidden="true" />} onClick={() => { onOpenChange(false); go('admin/users'); }} />
           <Row leading={<Bot size={18} aria-hidden="true" />} title="Robots" subtitle="Names shown next to each robot" trailing={<ChevronRight size={18} aria-hidden="true" />} onClick={() => { onOpenChange(false); setTimeout(() => setRobots(true), 250); }} />
         </Group>
+        </>
       )}
       {session && (
         <Group title="Signed in">

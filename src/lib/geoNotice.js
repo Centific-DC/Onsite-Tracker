@@ -1,5 +1,4 @@
 import { CFG, locationById } from './config.js';
-import { GEO_DEMO } from './geoDemo.js';
 
 // Location at clock-in: the notice operators acknowledge in the app, and the log of
 // those acknowledgments (Legal sign-off, Judy Huang, 2026-12-03, "Option 2": agencies
@@ -13,8 +12,12 @@ import { GEO_DEMO } from './geoDemo.js';
 //   off shift.
 // - Only the result is kept (at the lab or not, and which lab). Never GPS coordinates.
 // - Anyone can clock in another way: the lab laptop, or a clock-in a manager approves.
-// The localhost demo (geoDemo.js) turns it on for demo data only.
-export const GEO_ON = () => CFG.geoClockIn === true || GEO_DEMO();
+// The switch is an admin setting (Settings › Location at clock-in, David 2026-12-08),
+// saved in Lotus_Settings.GeoClockIn and read by everyone, so flipping it reaches every
+// operator on their next refresh. The store tells this module where to read it.
+let geoSource = () => false;
+export const setGeoSource = (fn) => { geoSource = fn; };
+export const GEO_ON = () => geoSource() === true;
 
 // Bump this when the wording changes. Anyone whose latest acknowledgment is an older
 // version is asked once more, on their next clock-in.
@@ -68,7 +71,10 @@ export function latestAck(acks, email) {
 export function ackNeeded(acks, email, version = GEO_NOTICE_VERSION) {
   const last = latestAck(acks, email);
   if (!last) return 'first';
-  return last.version === version ? '' : 'update';
+  if (last.version !== version) return 'update';
+  // Said no: asked again at each sign-in (David, 2026-12-08). Meanwhile they clock in
+  // on the lab laptop, not their phone.
+  return last.choice === 'declined' ? 'declined' : '';
 }
 
 export const siteTimeZone = (site) => locationById(site)?.timeZone || '';

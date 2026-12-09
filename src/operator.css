@@ -264,3 +264,4 @@
 .geo-demo-pick button:active { box-shadow: var(--op-in-shallow); }
 .geo-demo-reset { font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .geo-demo-pick button { transition: none; } }
+.geo-blocked span { display: block; margin-top: 4px; }

@@ -84,6 +84,23 @@ describe('what reaches Lotus', () => {
     expect(p).toMatchObject({ geo: 'fail', geoSite: 'MTV' });
     expect(JSON.stringify(demo.load().punches)).not.toMatch(/"lat"|"lon"|latitude|longitude/);
   });
+  it('someone who said no clocks in on the lab laptop, not their phone (switch on)', () => {
+    demo.reset();
+    const d = demo.load();
+    const op = d.operators.find((o) => o.location === 'MTV');
+    setDemoActor(op.email);
+    demo.geoSetting(true);
+    demo.geoAck({ version: 'v2', choice: 'declined', site: 'MTV', device: 'phone' });
+    const r = d.schedule.find((x) => x.email === op.email);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${r.date}T${r.start}:00`));
+    const body = { type: 'in', email: op.email, name: op.name, operatorId: op.id, shiftId: r.id, location: 'MTV', station: r.station };
+    expect(() => demo.punch({ ...body, device: 'phone' })).toThrow(/lab laptop/);
+    expect(demo.punch({ ...body, device: 'laptop' }).type).toBe('in');
+    vi.useRealTimers();
+    setDemoActor('');
+    demo.reset();
+  });
 });
 
 describe('Review asks the manager, never blocks', () => {
