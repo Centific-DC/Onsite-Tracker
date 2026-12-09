@@ -410,7 +410,7 @@ function SettingsSheet({ open, onOpenChange, admin, onTour }) {
       )}
       {hasRole(session, 'admin') && (
         <>
-        <Group title="Location at clock-in" footer={geoOn ? 'On for everyone. Each operator reads the location notice once on their phone; anyone who says no clocks in on the lab laptop. Lotus keeps only “at the lab” or not, never where they were.' : 'Off. Turning it on asks every operator once, on their phone, to read the location notice. Keep it off until Legal’s agency notice period has passed.'}>
+        <Group title="Location at clock-in" footer={geoOn ? 'On for everyone. Each operator reads the location notice once on their phone. Anyone who says no still clocks in, shown as “Clocked in · location off” for you to follow up. Lotus keeps only “at the lab” or not, never where they were.' : 'Off. Turning it on asks every operator once, on their phone, to read the location notice. Keep it off until Legal’s agency notice period has passed.'}>
           <SwitchRow title="Ask for location at clock-in" subtitle={geoSaving ? 'Saving…' : geoOn ? 'On for all operators' : 'Off'} on={geoOn} disabled={geoSaving} onChange={async (on) => {
             setGeoSaving(true);
             try {

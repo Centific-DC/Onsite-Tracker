@@ -7,7 +7,6 @@ import { addDays, dayKey, fmtDay, fmtLongDay, fmtTime, hoursBetween, fmtHrsU, mo
 import { go, useHashQuery, useNow } from '../lib/hooks.js';
 import { Avatar, Group, Num, Row, Segmented, Tag } from '../components/ui.jsx';
 import { LayoutList, Map as MapIcon } from 'lucide-react';
-import { GEO_ON } from '../lib/geoNotice.js';
 import { LabMapView, MAP_LABS } from './LabMap.jsx';
 import { RobotLanes } from '../components/RobotLanes.jsx';
 import { ShiftSheet } from '../components/ShiftSheet.jsx';
@@ -96,7 +95,7 @@ export function Today() {
   const mapWho = hq.get('who') || '';
   const [tab, setTab] = useState(mapLab ? 'map' : 'timeline');
   useEffect(() => { if (mapLab) { setTab('map'); setOffset(0); } }, [mapLab, mapWho]);
-  const showMap = GEO_ON() && MAP_LABS().length > 0;
+  const showMap = MAP_LABS().length > 0;
   const view = showMap && tab === 'map' ? 'map' : 'timeline';
   const tabs = showMap ? <Segmented label="Today view" value={view} onChange={setTab} options={[{ value: 'timeline', label: 'Timeline', icon: <LayoutList size={15} /> }, { value: 'map', label: 'Map', icon: <MapIcon size={15} /> }]} /> : null;
 

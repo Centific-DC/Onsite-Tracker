@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   CalendarCheck, CalendarX, CalendarDays, ChartColumn, ChevronRight, CircleHelp, ClipboardCheck, Clock, FileSpreadsheet, Flag, IdCard, Lightbulb,
-  LogIn, LogOut, Mail, MessageSquareWarning, RefreshCw, Repeat, Settings, ShieldAlert, Timer, Upload, UserPlus, Users,
+  LogIn, LogOut, Mail, MapPin, MessageSquareWarning, RefreshCw, Repeat, Settings, ShieldAlert, Timer, Upload, UserPlus, Users,
 } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { STAFF_ROLES, hasRole } from '../lib/auth.js';
@@ -10,7 +10,7 @@ import { OPERATOR_GUIDE, STAFF_GUIDE } from '../lib/guide.js';
 import { useTour } from '../tour/tourStore.js';
 import { Segmented } from '../components/ui.jsx';
 
-const ICONS = { CalendarCheck, CalendarDays, CalendarX, ChartColumn, ClipboardCheck, Clock, FileSpreadsheet, Flag, IdCard, LogIn, LogOut, Mail, MessageSquareWarning, RefreshCw, Repeat, Settings, ShieldAlert, Timer, Upload, UserPlus, Users };
+const ICONS = { CalendarCheck, CalendarDays, CalendarX, ChartColumn, ClipboardCheck, Clock, FileSpreadsheet, Flag, IdCard, LogIn, LogOut, Mail, MapPin, MessageSquareWarning, RefreshCw, Repeat, Settings, ShieldAlert, Timer, Upload, UserPlus, Users };
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The Lotus guide: every feature, as short numbered steps and "good to know" notes.
@@ -72,6 +72,18 @@ export function Guide() {
               <ol className="guide-steps">
                 {s.steps.map((t, k) => <li key={k}><span className="guide-step-num" aria-hidden="true">{k + 1}</span><span>{t}</span></li>)}
               </ol>
+            )}
+            {s.shots?.length > 0 && (
+              <div className="guide-shots">
+                {s.shots.map((x) => (
+                  <figure key={x.src} className="guide-shot">
+                    <a href={`${import.meta.env.BASE_URL}${x.src}`} target="_blank" rel="noreferrer" aria-label={`${x.alt} (opens full size)`}>
+                      <img src={`${import.meta.env.BASE_URL}${x.src}`} alt={x.alt} loading="lazy" decoding="async" style={x.w ? { '--shot-w': `${x.w}px` } : undefined} />
+                    </a>
+                    <figcaption>{x.caption}</figcaption>
+                  </figure>
+                ))}
+              </div>
             )}
             {s.table && (
               <table className="guide-table">
