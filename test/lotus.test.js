@@ -410,7 +410,7 @@ describe('handover is not a pairing', async () => {
 });
 
 describe('schedule emails', async () => {
-  const { diffShifts, noticeStatus, scheduleValues, snapshotOf, changeLines, templateFor } = await import('../src/lib/email/notices.js');
+  const { diffShifts, latestNotice, noticeStatus, scheduleValues, snapshotOf, changeLines, templateFor } = await import('../src/lib/email/notices.js');
   const s1 = shift(avery, '17:00', '23:00', 'Robot 2', '2026-11-09', { template: 'RED-PM' });
   const s2 = shift(avery, '17:00', '23:00', 'Robot 2', '2026-11-11', { template: 'RED-PM' });
   const sent = (rows, test = true) => ({ id: 'N1', email: avery.email, operatorId: avery.id, weekStart: '2026-11-09', sentAt: '2026-11-05T17:00:00Z', test, snapshot: snapshotOf(rows) });
@@ -443,6 +443,17 @@ describe('schedule emails', async () => {
 
   it('operators with no shifts and no email that week are left out', () => {
     expect(noticeStatus(data({ operators: [avery, jordan], schedule: [s1] }), NEXT_MON, true).map((e) => e.op.name)).toEqual(['Avery Lin']);
+  });
+
+  it('Hours Watch emails are not a schedule send, and do not mark the week changed', () => {
+    const watch = (kind, sentAt) => ({ id: `N-${kind}`, email: avery.email, weekStart: '2026-11-09', kind, sentAt, test: true });
+    const hours = ['hours-near', 'hours-over', 'hours-day'].map((kind, i) => watch(kind, `2026-11-10T0${i}:00:00Z`));
+    const scheduleNotice = { ...sent([s1, s2]), kind: 'schedule', sentAt: '2026-11-09T17:00:00Z' };
+    expect(latestNotice(hours, avery.email, NEXT_MON, true)).toBeNull();
+    expect(noticeStatus({ ...data({ operators: [avery], schedule: [s1, s2] }), notices: hours }, NEXT_MON, true).map((e) => e.status)).toEqual(['unsent']);
+    const notices = [scheduleNotice, ...hours];
+    expect(latestNotice(notices, avery.email, NEXT_MON, true)).toMatchObject({ kind: 'schedule', id: 'N1' });
+    expect(noticeStatus({ ...data({ operators: [avery], schedule: [s1, s2] }), notices }, NEXT_MON, true).map((e) => e.status)).toEqual(['current']);
   });
 });
 

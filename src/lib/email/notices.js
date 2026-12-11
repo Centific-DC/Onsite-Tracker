@@ -25,8 +25,8 @@ export function weekShifts(schedule, email, wk0) {
     .sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start));
 }
 
-// Sign-in emails are notices too (dated the day they went out), but say nothing about the schedule.
-const NOT_SCHEDULE = new Set(['operator-welcome', 'operator-reset']);
+// Sign-in and Hours Watch emails are notices too, but say nothing about the schedule.
+const NOT_SCHEDULE = new Set(['operator-welcome', 'operator-reset', 'hours-near', 'hours-over', 'hours-day']);
 
 /** The latest schedule notice for an operator and week. Test sends only count while test mode is on. */
 export function latestNotice(notices, email, wk0, testMode) {
