@@ -51,9 +51,9 @@ window.ONSITE_CONFIG = {
       // The lab's time zone (IANA), for local times in the location notice log.
       timeZone: 'America/Los_Angeles',
       // Location at clock-in (only while location at clock-in is on): the lab's own position and
-      // how close counts as "at the lab". APPROXIMATE (17275 NE 67th Ct): confirm on site
-      // before turning location at clock-in on. Operators' positions are never stored or sent.
-      geofence: { lat: 47.6641, lon: -122.1052, radiusM: 150 },
+      // how close counts as "at the lab". Building center for 17275 NE 67th Ct, Redmond, WA 98052
+      // (OSM way 213690658). Operators' positions are never stored or sent.
+      geofence: { lat: 47.66466, lon: -122.11052, radiusM: 150 },
     },
     {
       id: 'MTV',
@@ -70,8 +70,8 @@ window.ONSITE_CONFIG = {
       days: [0, 1, 2, 3, 4, 5, 6],
       graceMinutes: 10,
       timeZone: 'America/Los_Angeles',
-      // APPROXIMATE (1667 Plymouth St): confirm on site before turning location at clock-in on.
-      geofence: { lat: 37.4186, lon: -122.0862, radiusM: 150 },
+      // Building center for 1667 Plymouth St, Mountain View, CA 94043 (OSM way 26184606).
+      geofence: { lat: 37.4159, lon: -122.08423, radiusM: 150 },
       // California daily overtime: booking someone for more than this many hours on one
       // day here is flagged (never blocked). Any double at this lab is over it. Labs
       // outside California leave it out.
