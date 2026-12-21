@@ -295,7 +295,7 @@ export const STAFF_GUIDE = [
       'On any operator’s card (Roster, Search or Review), Show on map opens that lab with them highlighted, when they’re on site now or booked later today.',
       'Admins: Settings › Location at clock-in turns it on for everyone. Each operator reads the location notice once on their phone; the phone asks for permission at their first Clock in tap.',
       'Review: “Not at the lab” or “Clocked in · location off” marks a day to check. Talk to the operator offline, then approve as usual.',
-      'Roster card: Lab laptop only stops that operator clocking in on their phone. They see a message to use the lab laptop.',
+      'Roster (operator card, or the pencil › Edit): Lab laptop only stops that operator clocking in on their phone. They see a message to use the lab laptop.',
     ],
     shots: [
       { src: 'guide/location-map.webp', alt: 'Today, Map tab: Redmond Lab with its clock-in circle, counts, and the day’s operators with At the lab and Lab laptop tags', caption: 'Today › Map. The street map loads behind the circle. Operators are never shown on the map, only in the list.' },
