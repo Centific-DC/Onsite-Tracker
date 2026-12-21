@@ -18,7 +18,7 @@ export const RESET_DAYS = 30;
 export const LATE_REPORT_HOURS = 24;
 
 export const STEPS = [
-  { label: 'Soft warning', note: 'Logged and emailed' },
+  { label: 'Soft warning', note: 'Logged' },
   { label: 'Strike 1', note: 'Noted' },
   { label: 'Strike 2', note: 'Talk with the lead' },
   { label: 'Strike 3', note: 'Talk with the PM and a removal review' },
@@ -41,6 +41,13 @@ export const REASON = {
   missed_both: 'Missed clock-in and out',
   late_report: 'Reported late',
 };
+
+// Review flags that are a forgotten clock-out (2026-12-21, David): an open clock-in
+// (`no_clockout`) and a shift the Auto Clock-out flow closed (`auto_clockout`). Each
+// counts as a missed clock-out once an approver or admin confirms it ("accept"), never
+// when they say it doesn't count (an outage, a scheduling mistake).
+export const MISS_FLAGS = ['no_clockout', 'auto_clockout'];
+export const flagStrikes = (code, outcome) => MISS_FLAGS.includes(code) && outcome === 'accept';
 
 const DAY = 864e5;
 

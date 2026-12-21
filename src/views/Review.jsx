@@ -161,6 +161,8 @@ export function Review() {
 const OUTCOMES = {
   time: [{ value: 'accept', label: 'Count it' }, { value: 'decline', label: "Don't count" }],
   info: [{ value: 'noted', label: 'Noted' }],
+  // Auto clock-out: the hours stay as recorded; the decision is only whether it's a miss.
+  miss: [{ value: 'accept', label: 'Missed clock-out' }, { value: 'decline', label: 'Not a miss' }],
 };
 
 function DaySheet({ day, pending, onClose, onRequest }) {
@@ -273,7 +275,7 @@ function DaySheet({ day, pending, onClose, onRequest }) {
 function FlagRow({ f, disabled, admin }) {
   const { resolveFlag } = useStore();
   const [editing, setEditing] = useState(false);
-  const [outcome, setOutcome] = useState(f.time ? 'accept' : 'noted');
+  const [outcome, setOutcome] = useState(f.time || f.miss ? 'accept' : 'noted');
   const [reason, setReason] = useState('');
   const [end, setEnd] = useState('');
   const [busy, setBusy] = useState(false);
@@ -300,8 +302,8 @@ function FlagRow({ f, disabled, admin }) {
     }
   };
   const r = f.resolution;
-  const resolvedText = r && `${r.outcome === 'accept' ? (f.code === 'no_clockout' ? `Ended ${r.endTime ? fmtTime(new Date(r.endTime)) : `at ${fmtTime(f.suggested)}`}` : 'Counted') : r.outcome === 'decline' ? 'Not counted' : 'Noted'} · “${r.reason}” · ${r.by}`;
-  const options = f.time && !f.info ? OUTCOMES.time : OUTCOMES.info;
+  const resolvedText = r && `${r.outcome === 'accept' ? (f.code === 'no_clockout' ? `Ended ${r.endTime ? fmtTime(new Date(r.endTime)) : `at ${fmtTime(f.suggested)}`}` : f.miss ? 'Missed clock-out' : 'Counted') : r.outcome === 'decline' ? (f.miss ? 'Not a miss' : 'Not counted') : 'Noted'} · “${r.reason}” · ${r.by}`;
+  const options = f.miss ? OUTCOMES.miss : f.time && !f.info ? OUTCOMES.time : OUTCOMES.info;
   return (
     <div className="flag-row">
       <Row
@@ -313,6 +315,8 @@ function FlagRow({ f, disabled, admin }) {
         <div className="flag-edit">
           {options.length > 1 && <Segmented label="Decision" value={outcome} onChange={setOutcome} size="sm" options={f.code === 'no_clockout' ? [{ value: 'accept', label: 'Set the end' }, { value: 'decline', label: "Don't count" }] : options} />}
           {f.code === 'no_clockout' && outcome === 'accept' && !admin && <p className="row-sub">{f.suggested ? `Ends at ${fmtTime(f.suggested)}, the scheduled end. Only admins can type another time.` : 'Only admins can set an end time.'} This counts as a missed clock-out.</p>}
+          {f.miss && <p className="row-sub">{outcome === 'accept' ? 'Counts as a missed clock-out, a step toward a strike.' : 'Doesn’t count toward a strike, for example a Lotus outage. Say why.'} The hours stay as recorded.</p>}
+          {f.code === 'no_clockout' && outcome === 'decline' && <p className="row-sub">Not counted, and not a missed clock-out.</p>}
           {f.code === 'no_clockout' && outcome === 'accept' && admin && (
             <label className="field-row"><span>Left at</span><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} step="300" aria-label="Time they left" placeholder={f.suggested ? fmtTime(f.suggested) : ''} /><span className="row-sub">{end ? '' : f.suggested ? `Blank uses ${fmtTime(f.suggested)}` : ''}</span></label>
           )}

@@ -5,7 +5,7 @@ import { addDays, dayKey, mondayOf } from './time.js';
 import { THIRD_SHIFT_TEXT, clockInCheck, provisionalCheck } from './attendance.js';
 import { openSpots, samePair, shiftTimes } from './schedule.js';
 import { writeFlowName, writeUrlFor } from './routes.js';
-import { mustEmail, normCorrection, normStrike, reasonsFor, standing } from './strikes.js';
+import { flagStrikes, mustEmail, normCorrection, normStrike, reasonsFor, standing } from './strikes.js';
 import { normSwap, planSwap, swapCheck, TOO_LATE_TEXT } from './swaps.js';
 import { normGeoAck } from './geoNotice.js';
 import { GEO_RESULTS } from './geofence.js';
@@ -547,9 +547,11 @@ export const demo = {
     const res = { key: r.key, outcome: r.outcome, reason: r.reason.trim(), endTime: r.endTime || '', by: demoActor, at: new Date().toISOString() };
     const before = d.resolutions.find((x) => x.key === r.key) || null;
     d.resolutions = d.resolutions.filter((x) => x.key !== r.key).concat(res);
-    // A forgotten clock-out counts as a miss, once per operator and day, as the flow does.
+    // A forgotten clock-out (an open clock-in or an Auto clock-out) counts as a miss
+    // once someone confirms it, never on "Don't count"; once per operator and day, and
+    // once per flag even if the decision is changed back and forth, as the flow does.
     const [email, date, code] = r.key.split('|');
-    if (code === 'no_clockout' && !before) { const st = this.addStrike(d, { email, date, reason: 'missed_out', ref: r.key }); if (st) st.emailed = mustEmail(standing(d.strikes, email).count); }
+    if (flagStrikes(code, res.outcome) && !d.strikes.some((x) => x.ref === r.key && !x.voided)) { const st = this.addStrike(d, { email, date, reason: 'missed_out', ref: r.key }); if (st) st.emailed = mustEmail(standing(d.strikes, email).count); }
     this.save(d, 'resolve_flag', r.key, before, res);
     return res;
   },

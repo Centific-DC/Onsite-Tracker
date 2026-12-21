@@ -160,3 +160,40 @@ describe('strike emails', () => {
     expect([1, 2, 3, 4, 5].map(mustEmail)).toEqual([false, false, false, true, true]);
   });
 });
+
+// David, 2026-12-21: a forgotten clock-out counts once someone confirms it, whether the
+// shift is still open (No clock-out) or the Auto Clock-out flow closed it.
+describe('forgotten clock-outs in review', () => {
+  const mine = (key) => demo.load().strikes.filter((x) => x.ref === key && !x.voided);
+  it('an Auto clock-out confirmed as a miss adds one missed clock-out, Not a miss adds none', () => {
+    demo.reset();
+    setDemoActor('manager@example.com');
+    const key = `${quinn.email}|2026-11-02|auto_clockout|123`;
+    demo.resolveFlag({ key, outcome: 'decline', reason: 'Lotus was down' });
+    expect(mine(key)).toEqual([]);
+    demo.resolveFlag({ key, outcome: 'accept', reason: 'Forgot' });
+    demo.resolveFlag({ key, outcome: 'accept', reason: 'Forgot, checked again' });
+    expect(mine(key).map((x) => [x.reason, x.email, x.date])).toEqual([['missed_out', quinn.email, '2026-11-02']]);
+  });
+  it('a No clock-out marked Don’t count adds no strike; Set the end does', () => {
+    demo.reset();
+    setDemoActor('manager@example.com');
+    const key = `${quinn.email}|2026-11-03|no_clockout|456`;
+    demo.resolveFlag({ key, outcome: 'decline', reason: 'Outage' });
+    expect(mine(key)).toEqual([]);
+    demo.resolveFlag({ key, outcome: 'accept', reason: 'Left at the end' });
+    expect(mine(key)).toHaveLength(1);
+  });
+  it('the Auto clock-out flag asks for a decision and keeps the hours either way', () => {
+    const p = (type, hm, extra = {}) => ({ id: `${type}${hm}`, email: quinn.email, operatorId: quinn.id, type, ts: at(hm).toISOString(), shiftId: 'S-1', ...extra });
+    const punches = [p('in', '07:00'), p('out', '12:30', { flag: 'auto' })];
+    const d0 = dayOf(base({ punches }));
+    const f = d0.flags.find((x) => x.code === 'auto_clockout');
+    expect(f.miss).toBe(true);
+    expect(d0.status).not.toBe('ready');
+    for (const outcome of ['accept', 'decline']) {
+      const d = dayOf(base({ punches, resolutions: [{ key: f.key, outcome, reason: 'x', by: 'm' }] }));
+      expect(d.computed).toBeCloseTo(5.5, 5);
+    }
+  });
+});

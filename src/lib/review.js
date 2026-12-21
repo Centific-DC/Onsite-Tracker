@@ -19,8 +19,9 @@ export const FLAG = {
   outside_shift: { label: 'Outside shift', tone: 'warn', time: true },
   no_clockout: { label: 'No clock-out', tone: 'warn', time: true },
   // The Auto Clock-out flow closed the shift 30 minutes after its end: the operator
-  // forgot. Kept for performance reviews; the approver checks the end is right.
-  auto_clockout: { label: 'Auto clock-out', tone: 'warn', time: false },
+  // forgot. The approver confirms it, which counts as a missed clock-out (a strike
+  // step), or says it doesn't count (an outage). Either way the hours stay as recorded.
+  auto_clockout: { label: 'Auto clock-out', tone: 'warn', time: false, miss: true },
   no_clockin: { label: 'No clock-in', tone: 'warn', time: false },
   unscheduled: { label: 'Not on the schedule', tone: 'warn', time: true },
   // An operator with no shift booked clocked in anyway (2026-11-23: a last-minute swap,

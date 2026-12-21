@@ -56,7 +56,7 @@ export const OPERATOR_GUIDE = [
       'Leaving more than 15 minutes early? Lotus asks why, and your manager is told.',
       'Staying past the end? The ring turns red. Extra time only counts if your manager approves it.',
     ],
-    tips: ['Forgot to clock out? Lotus clocks you out automatically 30 minutes after your shift ends (only if you clocked in), and marks the day "Auto clock-out" for your manager to review.'],
+    tips: ['Forgot to clock out? Lotus clocks you out automatically 30 minutes after your shift ends (only if you clocked in), and marks the day "Auto clock-out" for your manager to review. Once they confirm it, it counts as a missed clock-out.'],
   },
   {
     id: 'double',
@@ -273,7 +273,7 @@ export const STAFF_GUIDE = [
         ['Grace used', 'Clocked in before the start. Logged only, not counted unless you add it'],
         ['Outside shift', 'Time after the scheduled end'],
         ['No clock-out', 'Clocked in, never clocked out. Lotus suggests the scheduled end'],
-        ['Auto clock-out', 'The operator forgot. Lotus closed the shift at its end'],
+        ['Auto clock-out', 'The operator forgot. Lotus closed the shift at its end. Confirming it counts as a missed clock-out; Not a miss is for outages'],
         ['No-show', 'Booked, never clocked in'],
         ['Provisional clock-in', 'An operator with no shift clocked in for review, with a reason. Accept to count the time, decline to leave it out'],
         ['Not on the schedule', 'Clocked in with no shift booked (before provisional clock-ins)'],
