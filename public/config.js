@@ -24,6 +24,8 @@ window.ONSITE_CONFIG = {
   // Template times are the lab's local time; overlapping templates are expected
   // handovers, never a flag. `seats` is how many operators each shift needs per day,
   // across the lab's robots (operators work in pairs, so 4 = both robots).
+  // `seatsFrom` changes that need from a date on: [{ from: 'YYYY-MM-DD', seats: 4 }];
+  // days before it keep `seats`.
   // `days` are the days the lab runs: 0 = Sunday … 6 = Saturday.
   // Robot names (their host names), shown next to the robot everywhere. The robot
   // keeps its id ("Robot 3") in every saved record. Admins can change these in
@@ -40,9 +42,11 @@ window.ONSITE_CONFIG = {
       id: 'RED',
       name: 'Redmond Lab',
       robots: ['Robot 1', 'Robot 2'],
+      // Morning and Afternoon were one pair (2 operators) until 2026-12-22. From 2026-12-23
+      // Redmond runs two pairs on them as well, like Mountain View (John Uraya, 2026-12-18).
       templates: [
-        { id: 'RED-AM', label: 'Morning', start: '07:00', end: '12:30', seats: 2 },
-        { id: 'RED-MID', label: 'Afternoon', start: '12:00', end: '17:30', seats: 2 },
+        { id: 'RED-AM', label: 'Morning', start: '07:00', end: '12:30', seats: 2, seatsFrom: [{ from: '2026-12-23', seats: 4 }] },
+        { id: 'RED-MID', label: 'Afternoon', start: '12:00', end: '17:30', seats: 2, seatsFrom: [{ from: '2026-12-23', seats: 4 }] },
         { id: 'RED-PM', label: 'Night', start: '17:00', end: '23:00', seats: 4 },
       ],
       days: [0, 1, 2, 3, 4, 5, 6],

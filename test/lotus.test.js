@@ -362,11 +362,24 @@ describe('admin search', async () => {
 
 describe('real Redmond shift pattern', async () => {
   const { planScheduleImport, toHHMM } = await import('../src/lib/importer.js');
-  const { LOCATIONS } = await import('../src/lib/config.js');
-  it('Redmond runs every day: 2 on Morning, 2 on Afternoon, 4 on Night', () => {
+  const { LOCATIONS, seatsOn } = await import('../src/lib/config.js');
+  it('Redmond runs every day: 2 on Morning, 2 on Afternoon, 4 on Night until 2026-12-22', () => {
     const red = LOCATIONS.find((l) => l.id === 'RED');
     expect(red.days).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(red.templates.map((t) => [t.label, t.seats])).toEqual([['Morning', 2], ['Afternoon', 2], ['Night', 4]]);
+    expect(red.templates.map((t) => [t.label, seatsOn(t, '2026-12-22')])).toEqual([['Morning', 2], ['Afternoon', 2], ['Night', 4]]);
+  });
+  it('Redmond needs two pairs on every shift from 2026-12-23, like Mountain View', () => {
+    const red = LOCATIONS.find((l) => l.id === 'RED');
+    for (const k of ['2026-12-23', '2026-12-31', '2027-01-15']) {
+      expect(red.templates.map((t) => [t.label, seatsOn(t, k)])).toEqual([['Morning', 4], ['Afternoon', 4], ['Night', 4]]);
+    }
+    const mtv = LOCATIONS.find((l) => l.id === 'MTV');
+    expect(mtv.templates.map((t) => seatsOn(t, '2026-12-01'))).toEqual([4, 4, 4]);
+  });
+  it('seatsOn takes the latest change on or before the day', () => {
+    const t = { seats: 2, seatsFrom: [{ from: '2027-02-01', seats: 6 }, { from: '2027-01-01', seats: 4 }] };
+    expect([seatsOn(t, '2026-12-31'), seatsOn(t, '2027-01-01'), seatsOn(t, '2027-01-31'), seatsOn(t, '2027-02-01')]).toEqual([2, 4, 4, 6]);
+    expect(seatsOn({ seats: 3 }, '2030-01-01')).toBe(3);
   });
   it('reads times with a time zone, and shift names alone', () => {
     expect(toHHMM('11:00 PM PDT')).toBe('23:00');
