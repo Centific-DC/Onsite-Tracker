@@ -5,9 +5,10 @@ import { DELETE_USER_URL, DEMO, LOCATIONS } from '../lib/config.js';
 import { hasRole } from '../lib/auth.js';
 import { claimName, deleteCheck, strayNumber } from '../lib/onboarding.js';
 import { Group, Segmented, Select, Sheet } from './ui.jsx';
+import { SwitchRow } from './CorrectionSheet.jsx';
 
 // Fix an operator's details after import: name, home lab, cohort, training and
-// sessions done, or take them off the roster. The email is the key, so it stays.
+// sessions done, lab laptop only, or take them off the roster. The email is the key, so it stays.
 // Admins can also delete someone added by mistake, while they have no records.
 export function EditOperatorSheet({ op, onClose }) {
   const { data, updateUsers, session } = useStore();
@@ -16,7 +17,7 @@ export function EditOperatorSheet({ op, onClose }) {
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
     setDeleting(false);
-    if (op) setF({ name: op.name, location: op.location || '', cohort: op.cohort || '', training: op.training || '', completed: String(op.completedSessions ?? 0), active: op.active === false ? 'no' : 'yes' });
+    if (op) setF({ name: op.name, location: op.location || '', cohort: op.cohort || '', training: op.training || '', completed: String(op.completedSessions ?? 0), active: op.active === false ? 'no' : 'yes', laptopOnly: !!op.laptopOnly });
     setErr('');
   }, [op]);
   if (!op || !f) return <Sheet open={false} onOpenChange={onClose} title="" />;
@@ -36,8 +37,8 @@ export function EditOperatorSheet({ op, onClose }) {
     const n = Number(f.completed);
     if (!Number.isFinite(n) || n < 0) return setErr('Sessions done must be 0 or more.');
     // Only what changed goes to the flow, so nothing else on their row is touched.
-    const next = { name, location: f.location, cohort: f.cohort.trim(), training: f.training.trim(), completedSessions: Math.round(n), active: f.active === 'yes' };
-    const prev = { name: op.name, location: op.location || '', cohort: op.cohort || '', training: op.training || '', completedSessions: op.completedSessions ?? 0, active: op.active !== false };
+    const next = { name, location: f.location, cohort: f.cohort.trim(), training: f.training.trim(), completedSessions: Math.round(n), active: f.active === 'yes', laptopOnly: f.laptopOnly };
+    const prev = { name: op.name, location: op.location || '', cohort: op.cohort || '', training: op.training || '', completedSessions: op.completedSessions ?? 0, active: op.active !== false, laptopOnly: !!op.laptopOnly };
     const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => String(v) !== String(prev[k])));
     if (!Object.keys(changed).length) return onClose();
     if ('completedSessions' in changed) changed.completedAsOf = new Date().toISOString().slice(0, 10);
@@ -62,6 +63,15 @@ export function EditOperatorSheet({ op, onClose }) {
       </Group>
       <Group footer="Inactive operators keep their past records and exports, but can't sign in.">
         <div className="pad"><Segmented label="On the roster" value={f.active} onChange={set('active')} options={[{ value: 'yes', label: 'Active' }, { value: 'no', label: 'Inactive' }]} /></div>
+      </Group>
+      {/* Same switch as on the operator card; the flows refuse a phone clock-in too. */}
+      <Group footer="They see a message on their phone to use the lab laptop.">
+        <SwitchRow
+          title="Lab laptop only"
+          subtitle={f.laptopOnly ? 'Can’t clock in on their phone' : 'Can clock in on their phone or the lab laptop'}
+          on={f.laptopOnly}
+          onChange={(on) => setF((x) => ({ ...x, laptopOnly: on }))}
+        />
       </Group>
       {admin && (
         <Group footer={!del.ok ? del.why : !flowReady ? 'Deleting needs the Lotus Delete User flow, which isn’t set up yet. Set them Inactive for now.' : 'For someone added by mistake, like a typo in the email. Removes them, their sign-in and their booked shifts from Lotus for good.'}>

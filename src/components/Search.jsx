@@ -187,7 +187,7 @@ export function OperatorSheet() {
               }}
             />
           )}
-          {canBook && <Row title="Edit details" subtitle="Name, home lab, cohort, training, active" onClick={() => setEditing(o)} />}
+          {canBook && <Row title="Edit details" subtitle="Name, home lab, cohort, training, lab laptop only, active" onClick={() => setEditing(o)} />}
           {(load?.over || next?.over) && <Row title={<Tag tone="bad">Over {CFG.weeklyHourCap} hrs</Tag>} subtitle={load?.over ? 'This week' : 'Next week'} />}
           {long.length > 0 && <Row title={<Tag tone="bad">{DAILY_LABEL(long[0].limit)}</Tag>} subtitle={long.map((x) => `${fmtDay(parseDay(x.date))} ${fmtHrsU(x.hours)}`).join(' · ')} />}
         </Group>
