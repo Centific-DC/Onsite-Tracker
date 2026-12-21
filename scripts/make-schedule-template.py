@@ -21,8 +21,8 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 # Keep in step with public/config.js.
 LABS = [
-    ('Redmond Lab', ['Robot 1', 'Robot 2'], [('Morning', '7:00 AM', '12:30 PM', 2), ('Afternoon', '12:00 PM', '5:30 PM', 2), ('Night', '5:00 PM', '11:00 PM', 4)], 'Every day'),
-    ('Mountain View Lab', ['Robot 3', 'Robot 4'], [('Morning', '7:00 AM', '12:00 PM', 4), ('Afternoon', '12:30 PM', '5:00 PM', 2), ('Night', '5:30 PM', '11:00 PM', 4)], 'Every day'),
+    ('Redmond Lab', ['Robot 1', 'Robot 2'], [('Morning', '7:00 AM', '12:30 PM', '4 (2 until 12/22)'), ('Afternoon', '12:00 PM', '5:30 PM', '4 (2 until 12/22)'), ('Night', '5:00 PM', '11:00 PM', 4)], 'Every day'),
+    ('Mountain View Lab', ['Robot 3', 'Robot 4'], [('Morning', '7:00 AM', '12:00 PM', 4), ('Afternoon', '12:30 PM', '5:00 PM', 4), ('Night', '5:30 PM', '11:00 PM', 4)], 'Every day'),
 ]
 ROBOT_NAMES = {'Robot 1': 'Stationary', 'Robot 2': 'Mobile', 'Robot 3': 'franka-thor-02', 'Robot 4': 'jetson-thor-004'}
 SHIFTS = ['Morning', 'Afternoon', 'Night', 'Custom']

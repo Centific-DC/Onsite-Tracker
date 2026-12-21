@@ -51,6 +51,16 @@ export const LOCATIONS = (CFG.locations?.length ? CFG.locations : [{ id: 'SITE',
   // A template without `seats` needs a pair on every robot.
   .map((l) => ({ ...l, templates: l.templates.map((t) => ({ seats: 2 * l.robots.length, ...t })) }));
 export const ROBOTS = LOCATIONS.flatMap((l) => l.robots);
+
+// How many operators a shift template needs on one day (a 'YYYY-MM-DD' key). A template
+// can change its need from a date on, with `seatsFrom: [{ from: '2026-12-23', seats: 4 }]`
+// (Redmond's Morning and Afternoon went from one pair to two on 2026-12-23), so earlier
+// days keep the need they had and never show seats that didn't exist then.
+export function seatsOn(t, k) {
+  let n = t?.seats ?? 0;
+  for (const c of [...(t?.seatsFrom || [])].sort((a, b) => String(a.from).localeCompare(String(b.from)))) if (String(k) >= String(c.from)) n = c.seats;
+  return n;
+}
 CFG.stations = ROBOTS;
 
 export const locationById = (id) => LOCATIONS.find((l) => l.id === id) || null;
