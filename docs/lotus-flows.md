@@ -201,7 +201,7 @@ Each counted miss is one row. The app works out the step from the rows: the 1st 
 | `Email`, `Name`, `OperatorID` | text | the operator |
 | `Date` | text | the day of the miss |
 | `Reason` | text | `missed_in`, `missed_out`, `missed_both` or `late_report` |
-| `Ref` | text | the correction `Title`, or the flag key for a missed clock-out found in review |
+| `Ref` | text | the correction `Title`, or the flag key (`no_clockout` or `auto_clockout`) for a missed clock-out confirmed in review |
 | `StrikeAt` | text | `utcNow()`; returned as `at` (SharePoint doesn't allow a column named `At`) |
 | `By` | text | `callerEmail` |
 | `Emailed` | yes/no | the strike email was sent |
@@ -477,7 +477,7 @@ Body `{ "action": "user_delete", "token", "email", "reason" }`.
 
 Body `{ "key", "outcome": "accept" | "decline" | "noted", "reason", "endTime"? }`. `reason` must not be empty (400). **A non-empty `endTime` needs `admin`** (403 `Only admins can change hours.`): approvers can accept the suggested end (the scheduled end) or decline. Upsert the `Lotus_FlagResolutions` row by `Title` = `key`.
 
-If the key's third part is `no_clockout` and this is the first resolution for that key, add a `Lotus_Strikes` row (`Reason` = `missed_out`, `Ref` = `key`, `Email` and `Date` from the key, the one-per-day rule above) and a `strike_add` audit row, then send the strike email (below) only if the row takes the operator to Strike 3; set `Emailed` to match. Respond `{ "ok": true, "resolution": { … } }`.
+**Forgotten clock-outs count when confirmed** (David, 2026-12-21; until then only `no_clockout` counted, on any first decision, so an Auto clock-out never did). If the key's third part is `no_clockout` **or `auto_clockout`**, `outcome` is `accept`, and no `Lotus_Strikes` row with `Ref` = `key` and `Voided` ≠ Yes exists yet, add a `Lotus_Strikes` row (`Reason` = `missed_out`, `Ref` = `key`, `Email` and `Date` from the key, the one-per-day rule above) and a `strike_add` audit row, then send the strike email (below) only if the row takes the operator to Strike 3; set `Emailed` to match. `decline` (the app's **Don't count** on a No clock-out, **Not a miss** on an Auto clock-out: an outage or a scheduling mistake) and `noted` never add a row. Changing a decision later never removes a row: an admin cancels it with `strike_void`. For `auto_clockout` the outcome changes nothing about hours (the OUT the flow wrote stands); `accept` on it needs no `endTime`. Respond `{ "ok": true, "resolution": { … } }`.
 
 ### `approve_day` and `reopen_day`: role `approver` or `admin`
 
@@ -756,6 +756,7 @@ User rule, 2026-11-06, changed 2026-11-18 from 15 to **30 minutes**: an operator
 16w. No third shift: book A on Morning and Afternoon. `shift_upsert` a Night shift for A that day: 400 `third_shift`, nothing saved. As A, `punch` `in` provisional that day: 409 `third_shift`. Replace A's Afternoon (C `Replaces` it), then the Night saves. A sheet row giving A a third shift that day is skipped with `third_shift`.
 16x. Swaps: as operator A, `swap_request` on your shift 3 days out with `taker` = "Sky": one `open` row, the schedulers get the email. Again for the same shift: 409 `pending`. On a shift that starts in 10 hours: 409 `too_late`, no row. On someone else's shift: 403. `swap_cancel` your own: `cancelled`. As a scheduler, `swap_resolve` `done` with B (other lab): 400; with B at the same lab: A's shift is gone (and its `SheetKey` is in `Lotus_SheetSkips` if it came from the sheet), B has the new shift with A's `Pair`, A gets the email. `declined` with no note: 400. Read as A: only A's swaps.
 16y. Hours Watch: book an operator so that clocked plus booked this week is 38 hours and run the flow: one `hours-near` email and notice row (at the alias in test mode), plus the summary to approvers. Run again: no second email. Push them to 40: one `hours-over` email.
+16z. Auto clock-out strikes (2026-12-21): after 16j, as an approver, `resolve_flag` with key `<A's email>|<date>|auto_clockout|<ref>` and `outcome` `decline`: no `Lotus_Strikes` row. Again with `accept`: one `missed_out` row with `Ref` = that key and a `strike_add` audit row. `accept` a third time: still one row. A `no_clockout` key with `decline`: no row. Read as A: the row is in A's `strikes`. Delete the test rows afterwards.
 16u. Open spots per shift: book A on Morning and Afternoon back to back. A clocks in to Morning only, out at its end, and doesn't clock in to Afternoon. 15 minutes after the Afternoon start, Read as C lists A's Afternoon shift in `openSpots`, and `fill_in` takes it.
 17. Read `Lotus_Users` as a staff member through SharePoint itself: access is denied (only the flow account can).
 
