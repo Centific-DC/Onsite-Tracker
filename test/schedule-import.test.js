@@ -87,3 +87,19 @@ describe('schedule import rules', () => {
     expect(['Robot 2', '2', 'R2', 'Robot 2 · Mobile', 'Mobile', 'Any', ''].map(matchRobot)).toEqual(['Robot 2', 'Robot 2', 'Robot 2', 'Robot 2', 'Robot 2', '', '']);
   });
 });
+
+describe('Schedule import and Redmond doubles', () => {
+  const have = (start, end) => [{ id: 'S-1', date: '2026-11-16', email: 'avery.lin@example.com', name: 'Avery Lin', location: 'RED', start, end, source: 'sheet' }];
+  const rows = [['Date', 'Lab', 'Shift', 'Operator'], ['11/16/2026', 'Redmond Lab', 'Afternoon', 'Avery Lin']];
+  it('books the second half of a double that overlaps the first by the 30-minute handover', () => {
+    const plan = planScheduleImport(rows, ops, have('07:00', '12:30'), '2026-11-10');
+    expect(plan.skip).toEqual([]);
+    expect(plan.add.map((s) => [s.name, s.start, s.end])).toEqual([['Avery Lin', '12:00', '17:30']]);
+  });
+  it('still skips a row that really overlaps a shift they have', () => {
+    const plan = planScheduleImport(rows, ops, have('09:00', '15:00'), '2026-11-10');
+    expect(plan.add).toEqual([]);
+    expect(plan.skip).toHaveLength(1);
+  });
+});
+

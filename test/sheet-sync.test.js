@@ -187,3 +187,38 @@ describe('the Master List link', () => {
     expect(cleanSheetUrl('')).toBe('');
   });
 });
+
+// Spencer Woods, 2026-12-21: 2–3 tracker shifts a day were missing in Lotus. Redmond's
+// shifts overlap by 30 minutes, and the sync treated that handover as a clash: when
+// one half of someone's double was booked in Lotus, the sheet's other half was dropped
+// as "booked_in_lotus".
+describe('Redmond doubles (30-minute handover)', () => {
+  const MID = '12:00 PM - 5:30 PM PT';
+  const inLotus = (who, start, end) => { const u = users.find((x) => x.email.startsWith(who)); return { id: `S-app-${who}-${start}`, date: '2026-11-12', email: u.email, name: u.name, operatorId: u.id, location: 'RED', start, end, source: 'app', sheetKey: '' }; };
+  it('adds the sheet half of a double when the other half was booked in Lotus', () => {
+    const p = plan([row('2026-11-12', 'Morning', AM, 'avery'), row('2026-11-12', 'Afternoon', MID, 'avery')], [inLotus('avery', '07:00', '12:30')]);
+    expect(p.add.map((s) => [s.name, s.start, s.end])).toEqual([['Avery Lin', '12:00', '17:30']]);
+    expect(p.kept.map((k) => [k.shift, k.reason])).toEqual([['Morning', 'booked_in_lotus']]);
+    expect(p.skipped).toEqual([]);
+  });
+  it('Afternoon then Night, with the Night booked in Lotus', () => {
+    const p = plan([row('2026-11-12', 'Afternoon', MID, 'sam'), row('2026-11-12', 'Night', PM, 'sam')], [inLotus('sam', '17:00', '23:00')]);
+    expect(p.add.map((s) => s.start)).toEqual(['12:00']);
+    expect(p.kept.map((k) => k.reason)).toEqual(['booked_in_lotus']);
+  });
+  it('still never books the same person twice on one shift', () => {
+    const p = plan([row('2026-11-12', 'Morning', AM, 'avery')], [inLotus('avery', '07:00', '12:30')]);
+    expect(p.add).toEqual([]);
+    expect(p.kept.map((k) => k.reason)).toEqual(['booked_in_lotus']);
+    // A Lotus shift that shares more than an hour (8:00–14:00) is still the same time.
+    const q = plan([row('2026-11-12', 'Afternoon', MID, 'avery')], [inLotus('avery', '08:00', '14:00')]);
+    expect(q.add).toEqual([]);
+  });
+  it('a third shift is still refused', () => {
+    const rows = [row('2026-11-12', 'Morning', AM, 'avery'), row('2026-11-12', 'Afternoon', MID, 'avery'), row('2026-11-12', 'Night', PM, 'avery')];
+    const p = plan(rows, [inLotus('avery', '07:00', '12:30')]);
+    expect(p.add.map((s) => s.start)).toEqual(['12:00']);
+    expect(p.skipped.map((k) => [k.shift, k.reason])).toEqual([['Night', 'third_shift']]);
+  });
+});
+
