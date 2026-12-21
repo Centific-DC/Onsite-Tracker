@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { ChevronLeft, ChevronRight, Mail, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../lib/store.js';
-import { CFG, LOCATIONS, TRACKING_START, isTracked, locOf } from '../lib/config.js';
+import { CFG, LOCATIONS, TRACKING_START, isTracked, locOf, seatsOn } from '../lib/config.js';
 import { DAILY_LABEL, conflicts, isNew as isNewOp, longDays, pairingRisks, weeklyLoad, wrongLab } from '../lib/rules.js';
 import { buildSessions } from '../lib/hours.js';
 import { addDays, dayKey, fmtDay, fmtLongDay, fmtTime, mondayOf, parseDay, weekLabel, fmtHrsU, shortName } from '../lib/time.js';
@@ -29,6 +29,15 @@ const stub = (name) => {
   const num = /^\d+$/.test(p[p.length - 1]) ? ` ${p.pop()}` : '';
   return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.${num}` : `${p[0]}${num}`;
 };
+// What a shift row needs, under its name: "4 operators · 2 robots". When the need
+// changes during the week on screen (Redmond from 2026-12-23), it says from which day.
+const needText = (n, loc) => `${n} operators${loc.robots.length > 1 ? ` · ${Math.ceil(n / PAIR)} ${Math.ceil(n / PAIR) === 1 ? 'robot' : 'robots'}` : ''}`;
+function seatsText(t, cols, loc) {
+  const ns = cols.map((d) => seatsOn(t, dayKey(d)));
+  const at = ns.findIndex((n) => n !== ns[0]);
+  if (!ns.length || at < 0) return needText(ns[0] ?? t.seats, loc);
+  return `${needText(ns[0], loc)}, then ${ns[at]} from ${cols[at].toLocaleDateString([], { weekday: 'short' })} ${cols[at].getDate()}`;
+}
 const hm = (t) => fmtTime(shiftTimes({ date: '2026-01-05', start: t.start, end: t.end }).start);
 const hmEnd = (t) => fmtTime(shiftTimes({ date: '2026-01-05', start: t.start, end: t.end }).end);
 
@@ -96,7 +105,7 @@ export function Schedule() {
   const cellRows = (loc, row, k) => weekSched
     .filter((r) => r.date === k && locOf(r) === loc.id && (row.template ? inTemplate(r, loc)?.id === row.template.id : !inTemplate(r, loc)))
     .sort((a, b) => (a.pair || a.station || '~').localeCompare(b.pair || b.station || '~') || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
-  const free = (loc, row, d, rows) => (row.template && runs(loc, d) ? Math.max(0, row.template.seats - rows.length) : 0);
+  const free = (loc, row, d, rows) => (row.template && runs(loc, d) ? Math.max(0, seatsOn(row.template, dayKey(d)) - rows.length) : 0);
 
   const futureDays = days.filter((d) => dayKey(d) >= dayKey(now));
   const openCount = labs.reduce((a, l) => a + l.templates.reduce((c, t) => c + futureDays.reduce((e, d) => e + free(l, { template: t }, d, cellRows(l, { template: t }, dayKey(d))), 0), 0), 0);
@@ -200,14 +209,14 @@ export function Schedule() {
               <div key={row.key} className="sched-row" role="row">
                 <span role="rowheader" className="sched-label">
                   <span className="sched-tpl">{row.template ? <>{row.template.label} <span>{hm(row.template)}–{hmEnd(row.template)}</span></> : 'Other times'}</span>
-                  {row.template && <span className="sched-seats">{row.template.seats} operators{loc.robots.length > 1 ? ` · ${Math.ceil(row.template.seats / PAIR)} ${Math.ceil(row.template.seats / PAIR) === 1 ? 'robot' : 'robots'}` : ''}</span>}
+                  {row.template && <span className="sched-seats">{seatsText(row.template, cols, loc)}</span>}
                 </span>
                 {cols.map((d) => {
                   const k = dayKey(d);
                   const rows = cellRows(loc, row, k);
                   const past = k < dayKey(now);
                   const empty = free(loc, row, d, rows);
-                  const extra = row.template && rows.length > row.template.seats ? rows.length - row.template.seats : 0;
+                  const extra = row.template && rows.length > seatsOn(row.template, k) ? rows.length - seatsOn(row.template, k) : 0;
                   return (
                     <div key={k} role="cell" className={clsx('sched-cell', past && 'is-past', k === focusDay && 'is-focus', !runs(loc, d) && 'is-closed')}>
                       {rows.map((r) => {
@@ -282,7 +291,7 @@ function SlotSheet({ value, onClose, status, isNew, onAdd, now }) {
       open={!!value}
       onOpenChange={(o) => !o && onClose()}
       title={value ? `${t ? t.label : 'Other times'} · ${value.loc.name}` : ''}
-      description={value ? `${fmtLongDay(parseDay(value.k))}${t ? ` · ${hm(t)}–${hmEnd(t)} · ${rows.length} of ${t.seats} booked` : ''}` : ''}
+      description={value ? `${fmtLongDay(parseDay(value.k))}${t ? ` · ${hm(t)}–${hmEnd(t)} · ${rows.length} of ${seatsOn(t, value.k)} booked` : ''}` : ''}
       footer={value && !past && (late
         ? <button type="button" className="btn btn-primary btn-block" onClick={() => onAdd({ date: late.date, location: value.loc.id, station: late.station, start: backfillStart(late, now), end: late.end, note: `Replacing ${late.name}`, backfill: late.name, replaces: late.id })}>Replace {shortName(late.name)}</button>
         : <button type="button" className="btn btn-plain btn-block" onClick={() => onAdd({ date: value.k, location: value.loc.id, station: '', start: t?.start, end: t?.end })}>Add an operator</button>)}
