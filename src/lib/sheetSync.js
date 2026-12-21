@@ -52,7 +52,11 @@ export function sheetDate(v) {
 
 const minutes = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 const span = (r) => { const a = minutes(r.start); let b = minutes(r.end); if (b <= a) b += 1440; return [a, b]; };
-const overlaps = (x, y) => { const [a1, b1] = span(x); const [a2, b2] = span(y); return Math.min(b1, b2) > Math.max(a1, a2); };
+// Two shifts clash when they share more than the handover. Redmond's shifts overlap by
+// 30 minutes (Morning 7:00–12:30, Afternoon 12:00–17:30, Night 17:00–23:00), so a
+// back-to-back double is not a clash: same 60-minute rule as rules.js and schedule.js.
+export const HANDOVER_MIN = 60;
+const overlaps = (x, y) => { const [a1, b1] = span(x); const [a2, b2] = span(y); return Math.min(b1, b2) - Math.max(a1, a2) > HANDOVER_MIN; };
 
 // Before this site-local time a run includes today (no shift has started, nobody has
 // clocked in). David, 2026-11-10.
@@ -153,6 +157,7 @@ export function planSheetSync({ rows = [], shifts = [], users = [], skips = [], 
       continue;
     }
     // Someone already booked by hand at that time (a shift added in Lotus) keeps theirs.
+    // The other half of a double is not "that time": a 30-minute handover isn't a clash.
     const clash = future.find((r) => r.email === v.user.email && r.date === v.date && r.source !== SHEET_SOURCE && overlaps(r, v));
     if (clash) { kept.push({ ...info, reason: 'booked_in_lotus' }); continue; }
     // No triples (2026-11-23): a person who already has two shifts that date (kept by

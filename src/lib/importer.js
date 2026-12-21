@@ -186,7 +186,9 @@ function table(input) {
 // the sync made marks it `import`, so the next sync keeps the change instead of
 // putting the sheet's version back (owner, 2026-11-17: the tracker sets the week,
 // changes during the week are made in Lotus and stick).
-const clash = (a, b) => { const x = shiftTimes(a); const y = shiftTimes(b); return Math.min(x.end, y.end) > Math.max(x.start, y.start); };
+// More than the handover: Redmond's 30-minute overlap between back-to-back shifts is a
+// double, not a clash (same 60-minute rule as rules.js and sheetSync.js).
+const clash = (a, b) => { const x = shiftTimes(a); const y = shiftTimes(b); return (Math.min(x.end, y.end) - Math.max(x.start, y.start)) / 6e4 > 60; };
 
 export function planScheduleImport(input, operators, schedule, today = '') {
   const { header, rows, first } = table(input);
